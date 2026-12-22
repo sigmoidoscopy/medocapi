@@ -87,9 +87,24 @@ export function convertir(html) {
   return { contenu, titres };
 }
 
+/** Paragraphes d'un RCP converti, pour lireRcp. Une ligne de tableau est un seul bloc, jamais un titre. */
+export function blocs(contenu) {
+  return [...contenu.querySelectorAll('h4,h5,h6,p,li,tr')]
+    .filter((n) => (n.tagName === 'TR' ? !n.querySelector('table') : !n.closest('tr') && !n.querySelector('p,li')))
+    .map((n) => (n.tagName === 'TR'
+      ? { texte: [...n.children].map((c) => c.textContent.trim()).filter(Boolean).join(' | '), titre: false }
+      : { texte: n.textContent, titre: /^H/.test(n.tagName) || (n.className === 'gras' && n.textContent.length < 200) || undefined,
+        rang: /^H/.test(n.tagName) ? Number(n.tagName[1]) : undefined }));
+}
+
+/** Rubriques 4.3 et 4.5 d'un RCP européen : { recupere, blocs }, ou null si le PDF n'a pas été lu. */
+export const chargerEma = (adresse) => lire(`rcp/ema/${adresse.split('/').at(-1).replace(/\.pdf$/i, '')}.gz`);
+
 /** Renvoie { recupere, html } ou { recupere, ema } ou { recupere }, ou null si le RCP n'est pas dans le site. */
-export async function charger(cis) {
-  const res = await fetch(`rcp/${cis}.gz`);
+export const charger = (cis) => lire(`rcp/${cis}.gz`);
+
+async function lire(chemin) {
+  const res = await fetch(chemin);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const octets = new Uint8Array(await res.arrayBuffer());

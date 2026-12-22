@@ -1,4 +1,5 @@
-import { charger, convertir } from './rcp.js';
+import { blocs, charger, chargerEma, convertir } from './rcp.js';
+import { citations, lireRcp, signature, termes } from './interactions-rcp.js';
 import { NIVEAUX, preparer, verifier, voieLocale } from './interactions.js';
 import { STATUTS, avecStatut, buildIndex, equivalents, estCommercialise, search } from './search.js';
 
@@ -161,14 +162,122 @@ function carteInteraction(i) {
     locales.length ? el('p', { className: 'sous' }, `Voie locale : ${locales.join(', ')}. Le passage dans le sang est à apprécier, le thésaurus vise surtout la voie générale.`) : null);
 }
 
+// RCP lus pour l'ordonnance : cis -> { item, recupere, rcp, atc } (item : la spécialité dont le RCP est lu),
+// null si aucun n'est lisible, undefined pendant le chargement.
+const rcpLus = new Map();
+let parSignature;
+
+async function lireUnRcp(item) {
+  const r = await charger(item.cis);
+  const texte = r?.html ? blocs(convertir(r.html).contenu) : r?.ema ? (await chargerEma(r.ema))?.blocs : null;
+  const rcp = texte && lireRcp(texte);
+  return rcp?.interactions.length || rcp?.contreIndications.length ? { item, recupere: r.recupere, rcp } : null;
+}
+
+/** RCP du médicament, ou à défaut celui d'une spécialité qui a les mêmes substances. */
+async function trouverRcp(item) {
+  if (item.substances.some(([nom]) => /hom[ée]opath/i.test(nom))) return null;
+  const propre = await lireUnRcp(item);
+  if (propre) return propre;
+  if (!parSignature) {
+    parSignature = new Map();
+    for (const m of index.items.filter(estCommercialise)) {
+      const s = signature(thesaurus, m);
+      if (!parSignature.has(s)) parSignature.set(s, []);
+      parSignature.get(s).push(m);
+    }
+  }
+  const s = signature(thesaurus, item);
+  const memes = (s ? parSignature.get(s) ?? [] : [])
+    .filter((m) => m !== item && m.voies.some((v) => item.voies.includes(v))).slice(0, 5);
+  for (const m of memes) {
+    const r = await lireUnRcp(m);
+    if (r) return r;
+  }
+  return null;
+}
+
+function chargerRcps(items) {
+  const nouveaux = items.filter((i) => !rcpLus.has(i.cis));
+  for (const i of nouveaux) rcpLus.set(i.cis, undefined);
+  if (!nouveaux.length) return;
+  Promise.all(nouveaux.map((i) => trouverRcp(i).then((r) => rcpLus.set(i.cis, r), (err) => {
+    console.error(err);
+    rcpLus.set(i.cis, null);
+  }))).then(() => { if (state.onglet === 'ordonnance') render(); });
+}
+
+/** Passages de chaque RCP qui citent un autre médicament de l'ordonnance, par paire. */
+function croiserRcps(items) {
+  const cherches = new Map(items.map((i) => [i, termes(thesaurus, i, rcpLus.get(i.cis)?.rcp.atc)]));
+  const paires = [];
+  items.forEach((x, n) => {
+    for (const y of items.slice(n + 1)) {
+      if (signature(thesaurus, x) === signature(thesaurus, y)) continue; // déjà signalé comme doublon
+      const passages = [];
+      for (const [de, sur] of [[x, y], [y, x]]) {
+        const lu = rcpLus.get(de.cis);
+        if (lu) for (const c of citations(lu.rcp, cherches.get(sur))) passages.push({ ...c, lu, sur });
+      }
+      const uniques = passages.filter((p, i) => passages.findIndex((q) => q.texte === p.texte) === i);
+      if (uniques.length) paires.push({ x, y, passages: uniques });
+    }
+  });
+  return paires;
+}
+
+const MAX_PASSAGES = 4;
+
+function passage({ lu, sur, rubrique, niveau, titre, texte, par }) {
+  return el('div', { className: 'passage' },
+    el('p', { className: 'sous' }, `RCP de ${lu.item.nom}, rubrique ${rubrique}`,
+      niveau ? ', sous « ' : '', niveau ? el('strong', {}, NIVEAUX[niveau].long) : null, niveau ? ' »' : '',
+      par === 'classe' ? ` : cite une classe ou une propriété de ${sur.nom.split(/[ ,]/)[0]}` : ''),
+    titre ? el('p', { className: 'gras' }, titre) : null,
+    el('p', {}, texte));
+}
+
+function passagesPaire({ x, y, passages }, replie) {
+  // Les passages rangés sous un niveau d'abord, dans l'ordre de gravité.
+  const rang = (p) => (Object.keys(NIVEAUX).indexOf(p.niveau) + 5) % 5;
+  const tries = [...passages].sort((a, b) => rang(a) - rang(b));
+  const contenu = [...tries.slice(0, MAX_PASSAGES).map(passage),
+    el('p', { className: 'sous' }, tries.length > MAX_PASSAGES ? `${pluriel(tries.length - MAX_PASSAGES, 'autre passage', 'autres passages')} dans les RCP. ` : '',
+      ...[...new Set(passages.map((p) => p.lu.item))].flatMap((m) => [officiel(m.cis, `RCP officiel de ${m.nom.split(/[ ,]/)[0]}`), ' ']))];
+  const nom = el(replie ? 'strong' : 'p', { className: 'nom' }, `${x.nom} + ${y.nom}`);
+  return el('li', { className: 'interaction' }, ...(replie ? [el('details', {}, el('summary', {}, nom), ...contenu)] : [nom, ...contenu]));
+}
+
+/** Ce qui n'a pas pu être vérifié, médicament par médicament. */
+function couverture(items, nonVerifies) {
+  return items.map((item) => {
+    const lu = rcpLus.get(item.cis);
+    const manque = nonVerifies.find((n) => n.item === item);
+    const notes = [];
+    if (manque) {
+      notes.push(manque.absentes.length ? `${manque.absentes.join(', ')} absent du thésaurus` : 'composition inconnue');
+      if (manque.partiel) notes.push('ses autres substances y sont');
+    }
+    if (lu === null) notes.push('aucun RCP lisible');
+    else if (lu && lu.item !== item) notes.push(`RCP lu : celui de ${lu.item.nom}, mêmes substances`);
+    if (!notes.length) return null;
+    if (manque && !manque.partiel) notes.push(lu === null ? 'interactions non vérifiées' : 'seuls les RCP sont consultés');
+    return el('li', {}, `${item.nom} : ${notes.join(' ; ')}.`);
+  }).filter(Boolean);
+}
+
+const avertissement = () => el('div', { className: 'avis avertissement' }, el('strong', {}, 'Données partielles, logiciel non certifié'),
+  el('p', {}, 'Cet outil n\'est pas un logiciel d\'aide à la prescription certifié. Des interactions peuvent manquer : '
+    + 'l\'absence de résultat ne veut pas dire absence de risque. La décision revient au professionnel de santé.'));
+
 function vueOrdonnance() {
   const items = ordonnance.lire().map((cis) => index.parCis.get(cis)).filter(Boolean);
   if (!items.length) {
-    return [el('p', {}, 'Cherchez un médicament ci-dessus, puis ajoutez-le. Les interactions s\'affichent à partir de deux médicaments.')];
+    return [avertissement(), el('p', {}, 'Cherchez un médicament ci-dessus, puis ajoutez-le. Les interactions s\'affichent à partir de deux médicaments.')];
   }
   const vider = el('button', { type: 'button' }, 'Tout effacer');
   vider.addEventListener('click', () => { ordonnance.ecrire([]); render(); $('q').focus(); });
-  const vue = [el('h2', {}, pluriel(items.length, 'médicament', 'médicaments')),
+  const vue = [avertissement(), el('h2', {}, pluriel(items.length, 'médicament', 'médicaments')),
     el('ul', { className: 'lignes' }, ...items.map((item) => {
       const b = el('button', { type: 'button' }, 'Retirer');
       b.setAttribute('aria-label', `Retirer ${item.nom}`);
@@ -188,12 +297,10 @@ function vueOrdonnance() {
     return vue;
   }
   const { interactions, doublons, remarques, nonVerifies } = verifier(thesaurus, items);
-  if (nonVerifies.length) {
-    vue.push(el('div', { className: 'avis' }, el('strong', {}, 'Vérification incomplète'),
-      el('ul', {}, ...nonVerifies.map(({ item, absentes, partiel }) => el('li', {}, `${item.nom} : `
-        + (absentes.length ? `${absentes.join(', ')} absent du thésaurus` : 'composition inconnue')
-        + (partiel ? ', le reste est vérifié.' : ', aucune interaction vérifiée.'))))));
-  }
+  chargerRcps(items);
+  const enCours = items.some((i) => rcpLus.get(i.cis) === undefined);
+  const manques = couverture(items, nonVerifies);
+  if (manques.length) vue.push(el('div', { className: 'avis' }, el('strong', {}, 'Vérification incomplète'), el('ul', {}, ...manques)));
   if (doublons.length) {
     vue.push(el('div', { className: 'avis' }, el('strong', {}, 'Même substance en double'),
       el('ul', {}, ...doublons.map((d) => el('li', {}, `${d.substance} : ${d.x.nom} et ${d.y.nom}`)))));
@@ -207,11 +314,28 @@ function vueOrdonnance() {
       : 'Aucune interaction trouvée dans le thésaurus'),
     el('ul', { className: 'interactions' }, ...interactions.map(carteInteraction)));
   }
+  if (items.length > 1) {
+    const paires = croiserRcps(items);
+    const dansThesaurus = (p) => interactions.some((i) => i.x === p.x && i.y === p.y);
+    const nouvelles = paires.filter((p) => !dansThesaurus(p));
+    const autres = paires.filter(dansThesaurus);
+    vue.push(el('h2', {}, enCours ? 'Lecture des RCP…' : 'Dans les RCP seulement'));
+    if (!enCours) {
+      vue.push(el('p', { className: 'note' }, nouvelles.length
+        ? 'Passages des rubriques 4.3 et 4.5 qui citent l\'autre médicament ou sa classe, sans entrée dans le thésaurus. '
+          + 'Repérés automatiquement et cités tels quels, ils peuvent aussi dire qu\'il n\'y a pas d\'interaction : à lire.'
+        : 'Aucun passage supplémentaire trouvé dans les rubriques 4.3 et 4.5 des RCP lus.'),
+      el('ul', { className: 'interactions' }, ...nouvelles.map((p) => passagesPaire(p, false))));
+      if (autres.length) {
+        vue.push(el('h2', {}, 'Compléments des RCP aux interactions du thésaurus'),
+          el('ul', { className: 'interactions' }, ...autres.map((p) => passagesPaire(p, true))));
+      }
+    }
+  }
   vue.push(el('p', { className: 'note' },
-    'L\'absence d\'interaction trouvée ne veut pas dire absence de risque : un médicament plus récent que le thésaurus peut y manquer. Cette aide ne tient compte ni de la dose, ni de la voie, '
-    + 'ni du patient, ni de l\'alcool ou du pamplemousse, et n\'est pas un logiciel d\'aide à la prescription certifié. ',
+    'La dose, la voie, le patient, l\'alcool et le pamplemousse ne sont pas pris en compte. ',
     el('a', { href: infosThesaurus.page, target: '_blank', rel: 'noopener' }, `Thésaurus ANSM, version de ${infosThesaurus.version}`),
-    '. L\'ordonnance reste dans cet onglet du navigateur et s\'efface à sa fermeture.'));
+    ' ; RCP mis à jour régulièrement. L\'ordonnance reste dans cet onglet du navigateur et s\'efface à sa fermeture.'));
   return vue;
 }
 

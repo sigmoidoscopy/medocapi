@@ -5,6 +5,7 @@
   "scripts": {
     "data": "node scripts/build-data.mjs",
     "rcp": "node scripts/fetch-rcp.mjs",
+    "ema": "node scripts/fetch-ema.mjs",
     "test": "node --test"
   },
   "engines": { "node": ">=22" }
