@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: '17 4,11 * * *' # deux fois par jour (heure UTC)
   workflow_dispatch:
+    inputs:
+      forcer_maintien:
+        description: Créer tout de suite le commit de maintien (pour essai)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,6 +21,32 @@ concurrency:
   group: pages
 
 jobs:
+  # GitHub suspend les tâches planifiées d'un dépôt public après 60 jours sans activité.
+  # Ce job signale l'activité, et crée un commit si le dernier date de plus de 45 jours.
+  maintien:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Garder les mises à jour planifiées actives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCER: ${{ inputs.forcer_maintien }}
+        run: |
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/publier.yml/enable" || echo "::warning::Réactivation refusée"
+          age=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 ))
+          echo "Dernier commit : il y a $age jours"
+          if [ "$age" -ge 45 ] || [ "$FORCER" = true ]; then
+            date -u +%F > .github/maintien.txt
+            git add .github/maintien.txt
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "Maintien des mises à jour automatiques"
+            git push
+          fi
+
   publier:
     runs-on: ubuntu-latest
     environment:

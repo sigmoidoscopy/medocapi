@@ -42,6 +42,10 @@ Le workflow `publier.yml` publie sur GitHub Pages à chaque modification de la b
 par jour. Dans les réglages du dépôt, choisir **Settings > Pages > Source : GitHub Actions**.
 Avec un compte GitHub gratuit, GitHub Pages demande que le dépôt soit public.
 
+GitHub suspend les tâches planifiées d'un dépôt public après 60 jours sans activité. Le job
+`maintien` l'évite en créant un petit commit quand le dernier date de plus de 45 jours. Si les
+mises à jour s'arrêtent malgré tout : **Actions > Publier le site > Enable workflow**.
+
 ## Avertissement
 
 Outil d'aide à la recherche, non officiel. Il ne remplace ni la fiche officielle ni le site de l'ANSM.
