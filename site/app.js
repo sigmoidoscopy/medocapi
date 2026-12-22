@@ -1,10 +1,13 @@
 import { charger, convertir } from './rcp.js';
+import { NIVEAUX, preparer, verifier } from './interactions.js';
 import { STATUTS, avecStatut, buildIndex, equivalents, estCommercialise, search } from './search.js';
 
 const PAGE = 50;
 const $ = (id) => document.getElementById(id);
 const state = { onglet: 'recherche', statut: 1, limite: PAGE };
 let index;
+let thesaurus; // null si son chargement a échoué
+let infosThesaurus;
 
 /** Crée un élément ; les données ne passent que par du texte, jamais par du HTML. */
 function el(tag, props = {}, ...children) {
@@ -84,7 +87,7 @@ function fiche(item) {
   const titreRcp = el('h3', {}, 'Résumé des caractéristiques du produit (RCP)');
   const versRcp = el('button', { type: 'button', className: 'vers-rcp' }, 'Aller au RCP');
   versRcp.addEventListener('click', () => titreRcp.scrollIntoView());
-  const div = el('div', { className: 'fiche' }, versRcp,
+  const div = el('div', { className: 'fiche' }, versRcp, ' ', boutonOrdonnance(item),
     ...bloc('Disponibilité (ANSM)', item.dispos.map((d) => ligneDispo(item, d))),
     ...bloc('Composition', item.substances.map(([nom, dose]) => el('li', {}, dose ? `${nom}, ${dose}` : nom))),
     ...bloc('Présentations', item.presentations.map((p) => el('li', {}, [
@@ -110,6 +113,103 @@ function fiche(item) {
   return div;
 }
 
+// L'ordonnance vit dans l'onglet du navigateur : rien n'est envoyé, et tout s'efface à sa fermeture.
+const ordonnance = {
+  lire() {
+    try { return JSON.parse(sessionStorage.getItem('ordonnance')) ?? []; } catch { return []; }
+  },
+  ecrire(liste) { sessionStorage.setItem('ordonnance', JSON.stringify(liste)); compterOrdonnance(); },
+};
+const compterOrdonnance = () => {
+  const n = ordonnance.lire().length;
+  $('nb-ordonnance').textContent = n ? `(${n})` : '';
+};
+
+function boutonOrdonnance(item, apres) {
+  const b = el('button', { type: 'button' });
+  const etat = () => {
+    const present = ordonnance.lire().includes(item.cis);
+    b.textContent = present ? 'Déjà dans l\'ordonnance' : 'Ajouter à l\'ordonnance';
+    b.disabled = present;
+  };
+  b.addEventListener('click', () => {
+    ordonnance.ecrire([...new Set([...ordonnance.lire(), item.cis])]);
+    etat();
+    apres?.();
+  });
+  etat();
+  return b;
+}
+
+function suggestion(item) {
+  const b = boutonOrdonnance(item, () => { $('q').value = ''; saisie(); $('q').focus(); });
+  b.setAttribute('aria-label', `${b.textContent} : ${item.nom}`);
+  return el('li', { className: 'suggestion' }, el('div', {},
+    el('span', { className: 'nom' }, item.nom),
+    el('span', { className: 'sous' }, item.substances.map(([nom]) => nom).join(', '))), b);
+}
+
+function carteInteraction(i) {
+  return el('li', { className: `interaction ${NIVEAUX[i.niveaux[0]].classe}` },
+    el('p', { className: 'niveau' }, i.niveaux.map((n) => NIVEAUX[n].long).join(' ou ')
+      + (i.niveaux.length > 1 ? ', selon le cas' : '')),
+    el('p', { className: 'nom' }, `${i.x.nom} + ${i.y.nom}`),
+    el('p', { className: 'sous' }, `Thésaurus : ${i.a} + ${i.b}`),
+    i.risque ? el('p', {}, i.risque) : null,
+    i.conduite ? el('p', {}, el('strong', {}, 'Conduite à tenir : '), i.conduite) : null);
+}
+
+function vueOrdonnance() {
+  const items = ordonnance.lire().map((cis) => index.parCis.get(cis)).filter(Boolean);
+  if (!items.length) {
+    return [el('p', {}, 'Cherchez un médicament ci-dessus, puis ajoutez-le. Les interactions s\'affichent à partir de deux médicaments.')];
+  }
+  const vider = el('button', { type: 'button' }, 'Tout effacer');
+  vider.addEventListener('click', () => { ordonnance.ecrire([]); render(); $('q').focus(); });
+  const vue = [el('h2', {}, pluriel(items.length, 'médicament', 'médicaments')),
+    el('ul', { className: 'lignes' }, ...items.map((item) => {
+      const b = el('button', { type: 'button' }, 'Retirer');
+      b.setAttribute('aria-label', `Retirer ${item.nom}`);
+      b.addEventListener('click', () => {
+        ordonnance.ecrire(ordonnance.lire().filter((c) => c !== item.cis));
+        render();
+        $('q').focus();
+      });
+      return el('li', {}, el('span', { className: 'nom' }, item.nom),
+        el('span', { className: 'badges' }, ...badges(item)), b);
+    })), vider];
+
+  if (!thesaurus) {
+    vue.push(el('p', { className: 'avis' }, thesaurus === null
+      ? 'Le thésaurus des interactions n\'a pas pu être chargé : aucune interaction n\'est vérifiée. Rechargez la page.'
+      : 'Chargement du thésaurus des interactions…'));
+    return vue;
+  }
+  const { interactions, doublons, nonVerifies } = verifier(thesaurus, items);
+  if (nonVerifies.length) {
+    vue.push(el('div', { className: 'avis' }, el('strong', {}, 'Vérification incomplète'),
+      el('ul', {}, ...nonVerifies.map(({ item, absentes, partiel }) => el('li', {}, `${item.nom} : `
+        + (absentes.length ? `${absentes.join(', ')} absent du thésaurus` : 'composition inconnue')
+        + (partiel ? ', le reste est vérifié.' : ', aucune interaction vérifiée.'))))));
+  }
+  if (doublons.length) {
+    vue.push(el('div', { className: 'avis' }, el('strong', {}, 'Même substance en double'),
+      el('ul', {}, ...doublons.map((d) => el('li', {}, `${d.substance} : ${d.x.nom} et ${d.y.nom}`)))));
+  }
+  if (items.length > 1) {
+    vue.push(el('h2', {}, interactions.length
+      ? pluriel(interactions.length, 'interaction trouvée', 'interactions trouvées')
+      : 'Aucune interaction trouvée dans le thésaurus'),
+    el('ul', { className: 'interactions' }, ...interactions.map(carteInteraction)));
+  }
+  vue.push(el('p', { className: 'note' },
+    'L\'absence d\'interaction trouvée ne veut pas dire absence de risque. Cette aide ne tient compte ni de la dose, ni de la voie, '
+    + 'ni du patient, et n\'est pas un logiciel d\'aide à la prescription certifié. ',
+    el('a', { href: infosThesaurus.page, target: '_blank', rel: 'noopener' }, `Thésaurus ANSM, version de ${infosThesaurus.version}`),
+    '. L\'ordonnance reste dans cet onglet du navigateur et s\'efface à sa fermeture.'));
+  return vue;
+}
+
 function carte(item) {
   const debut = state.onglet === 'rupture'
     && item.dispos.filter((d) => d.statut === state.statut).map((d) => d.debut).filter(Boolean).sort()[0];
@@ -129,12 +229,15 @@ function carte(item) {
 function render() {
   const q = $('q').value.trim();
   const rupture = state.onglet === 'rupture';
-  for (const t of ['recherche', 'rupture']) {
+  for (const t of ['recherche', 'rupture', 'ordonnance']) {
     if (t === state.onglet) $(`tab-${t}`).setAttribute('aria-current', 'page');
     else $(`tab-${t}`).removeAttribute('aria-current');
-    $(`filtres-${t}`).hidden = t !== state.onglet;
   }
-  $('q-label').textContent = rupture ? 'Filtrer la liste par nom, substance active ou code' : 'Nom, substance active ou code CIP / CIS';
+  const prescrire = state.onglet === 'ordonnance';
+  $('filtres-rupture').hidden = !rupture;
+  $('filtres-recherche').hidden = rupture || prescrire;
+  $('ordonnance').hidden = !prescrire;
+  $('q-label').textContent = prescrire ? 'Ajouter un médicament : nom, substance active ou code' : rupture ? 'Filtrer la liste par nom, substance active ou code' : 'Nom, substance active ou code CIP / CIS';
   if (!index) return;
 
   let trouves = [];
@@ -144,22 +247,23 @@ function render() {
     trouves = search(avecStatut(index.items, state.statut), q);
     resume = `${pluriel(trouves.length, 'spécialité', 'spécialités')} : ${STATUTS[state.statut].long.toLowerCase()}`;
   } else if (q.length < 2) {
-    resume = `Tapez au moins 2 caractères pour chercher parmi ${pluriel(index.items.length, 'spécialité', 'spécialités')}.`;
+    resume = prescrire ? '' : `Tapez au moins 2 caractères pour chercher parmi ${pluriel(index.items.length, 'spécialité', 'spécialités')}.`;
   } else {
     const tous = search(index.items, q);
-    trouves = $('commercialises').checked ? tous.filter((m) => estCommercialise(m) || m.dispos.length) : tous;
+    trouves = prescrire || $('commercialises').checked ? tous.filter((m) => estCommercialise(m) || m.dispos.length) : tous;
     const masques = tous.length - trouves.length;
     resume = pluriel(trouves.length, 'résultat', 'résultats')
       + (masques ? `, ${pluriel(masques, 'non commercialisé masqué', 'non commercialisés masqués')}` : '');
   }
   $('resume').textContent = resume;
-  $('resultats').replaceChildren(...trouves.slice(0, state.limite).map(carte));
+  $('resultats').replaceChildren(...trouves.slice(0, state.limite).map(prescrire ? suggestion : carte));
+  if (prescrire) $('ordonnance').replaceChildren(...vueOrdonnance());
   $('plus').hidden = trouves.length <= state.limite;
 }
 
 function lireAdresse() {
   const [onglet, q = ''] = location.hash.slice(1).split('/');
-  state.onglet = onglet === 'rupture' ? 'rupture' : 'recherche';
+  state.onglet = ['rupture', 'ordonnance'].includes(onglet) ? onglet : 'recherche';
   state.limite = PAGE;
   try { $('q').value = decodeURIComponent(q); } catch { $('q').value = ''; }
   render();
@@ -170,6 +274,19 @@ function saisie() {
   const q = $('q').value.trim();
   history.replaceState(null, '', `#${state.onglet}${q ? `/${encodeURIComponent(q)}` : ''}`);
   render();
+}
+
+async function chargerThesaurus() {
+  try {
+    const res = await fetch('interactions.json', { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    infosThesaurus = await res.json();
+    thesaurus = preparer(infosThesaurus);
+  } catch (err) {
+    console.error(err);
+    thesaurus = null;
+  }
+  if (state.onglet === 'ordonnance') render();
 }
 
 let delai;
@@ -199,6 +316,8 @@ try {
     $('alerte').hidden = false;
   }
   render();
+  compterOrdonnance();
+  chargerThesaurus();
 } catch (err) {
   console.error(err);
   $('resume').textContent = '';

@@ -16,6 +16,7 @@
     <nav aria-label="Rubriques">
       <a href="#recherche" id="tab-recherche">Recherche</a>
       <a href="#rupture" id="tab-rupture">Rupture <span id="nb-ruptures"></span></a>
+      <a href="#ordonnance" id="tab-ordonnance">Ordonnance <span id="nb-ordonnance"></span></a>
     </nav>
     <label for="q" id="q-label">Nom, substance active ou code CIP / CIS</label>
     <input id="q" type="search" autocomplete="off" spellcheck="false" autofocus>
@@ -28,6 +29,7 @@
   <p id="resume" role="status">Chargement des données…</p>
   <ul id="resultats"></ul>
   <button id="plus" type="button" hidden>Afficher la suite</button>
+  <section id="ordonnance" aria-label="Ordonnance virtuelle" hidden></section>
 </main>
 <footer class="wrap">
   <p id="fraicheur"></p>
