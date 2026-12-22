@@ -84,6 +84,15 @@ test('PDF européen : une partie par dosage, textes identiques regroupés, étiq
   assert.match(unites[1].texte, /indiqué dans le tableau\.$/);
   assert.match(unites[2].brut, /< 30 {10,}1 mg\n {3}25/); // un nombre seul dans un tableau n'est pas un numéro de page
 });
+test('PDF européen : titres mal extraits', () => {
+  const texte = rcp('Exemplo 5 mg', '1 mg');
+  for (const titre of ['1.    DÉ NOMINATION DU MÉ DICAMENT', '1       DÉNOMINATION DU MÉDICAMENT', '1.   DÉNOMIMATION DU MÉDICAMENT']) {
+    assert.equal(lireParties(texte.replace(/^1\..*/, titre))[0]?.nom, 'Exemplo 5 mg', titre);
+  }
+  const [sansNom] = lireParties(texte.replace(/^1\..*/, 'NOM').replace('4.2 ', '4.1   Indications thérapeutiques\n4.2 '));
+  assert.equal(sansNom.nom, '');
+  assert.match(sansNom.rubriques['4.2'], /La dose est réduite/);
+});
 test('grossesse : 4.6 en entier, passages de 4.3, et rubrique absente signalée', () => {
   const r = lireGrossesse(rubriquesRcp([t('4.3. Contre-indications', 5), p('• insuffisance rénale,'), p('• femme en âge de procréer sans contraception.'),
     t('4.6. Fertilité, grossesse et allaitement', 5), t('Grossesse'), p('Données limitées.'), t('Fertilité'), p('Sans effet.'), t('4.7. Conduite', 5), p('Aucun.')]));

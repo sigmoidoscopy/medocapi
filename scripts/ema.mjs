@@ -50,7 +50,11 @@ export function lireEma(texte) {
   return blocs;
 }
 
-const TITRES_PARTIES = [/^\s*4\.\s?2\.?\s+Posologie/i, /^\s*4\.\s?3\.?\s+Contre/i, /^\s*4\.\s?4\.?\s+Mises?\s+en\s+garde/i, /^\s*4\.\s?5\.?\s+Interactions?/i];
+// Titres comparés sans accents ni espaces : certains PDF donnent « DÉ NOMINATION », « 1 DÉNOMINATION » ou « DÉNOMIMATION ».
+const serrer = (l) => (l.length < 140 ? l.normalize('NFD').replace(/[^A-Za-z0-9.]/g, '').toUpperCase() : '');
+const DENOMINATION = /^1\.?DENOMI[NM]ATIONDUMEDICAMENT/;
+const INDICATIONS = /^4\.1\.?INDICATION/;
+const TITRES_PARTIES = [/^4\.2\.?POSOLOGIE/, /^4\.3\.?CONTRE/, /^4\.4\.?MISES?ENGARDE/, /^4\.5\.?INTERACTION/];
 
 /**
  * Rubriques 4.2 à 4.4 et 4.6 (fonction rénale, grossesse et allaitement), avec leur mise en page. Le PDF contient un RCP par dosage
@@ -59,22 +63,30 @@ const TITRES_PARTIES = [/^\s*4\.\s?2\.?\s+Posologie/i, /^\s*4\.\s?3\.?\s+Contre/
 export function lireParties(texte) {
   // Seul le nombre en bas de page est un numéro de page : ailleurs, un nombre isolé peut être une dose de tableau.
   const lignes = texte.split('\f').flatMap((page) => page.replace(/\n\s*\d{1,3}\s*$/, '').split('\n'));
-  const debuts = lignes.flatMap((l, i) => (/^\s*1\.\s+D[ÉE]NOMINATION DU M[ÉE]DICAMENT/i.test(l) ? [i] : []));
+  const titres = lignes.map(serrer);
+  const reperer = (motif) => titres.flatMap((t, i) => (motif.test(t) ? [i] : []));
+  const nommees = decouper(lignes, titres, reperer(DENOMINATION), true);
+  // Sans titre 1 reconnaissable, on découpe à la rubrique 4.1 : les parties restent sans nom, et le site les montre toutes.
+  return nommees.length ? nommees : decouper(lignes, titres, reperer(INDICATIONS), false);
+}
+
+function decouper(lignes, titres, debuts, nommer) {
   const parties = new Map();
   debuts.forEach((debut, n) => {
     const rcp = lignes.slice(debut, debuts[n + 1]);
-    const bornes = TITRES_PARTIES.map((m) => rcp.findIndex((l) => m.test(l) && l.trim().length < 100));
+    const titresRcp = titres.slice(debut, debuts[n + 1]);
+    const bornes = TITRES_PARTIES.map((m) => titresRcp.findIndex((t) => m.test(t)));
     if (bornes.some((b, i) => b < 0 || (i && b <= bornes[i - 1]))) return; // étiquetage, ou RCP illisible
-    const fin = rcp.findIndex((l) => /^\s*2\.\s+COMPOSITION/i.test(l));
-    const nom = rcp.slice(1, fin < 0 ? 4 : fin).map((l) => l.trim()).filter(Boolean).join(' ; ');
+    const fin = titresRcp.findIndex((t) => /^2\.?COMPOSITION/.test(t));
+    const nom = !nommer ? '' : rcp.slice(1, fin < 0 ? 4 : fin).map((l) => l.trim()).filter(Boolean).join(' ; ');
     const extraire = (de, a) => rcp.slice(de + 1, a).join('\n').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
     const rubriques = Object.fromEntries(['4.2', '4.3', '4.4'].map((id, i) => [id, extraire(bornes[i], bornes[i + 1])]));
     // Vide si la rubrique est introuvable : le site la signale alors comme non lue.
-    const [de, a] = [/^\s*4\.\s?6\.?\s+\p{Lu}/u, /^\s*4\.\s?7\.?\s+\p{Lu}/u]
-      .map((m) => rcp.findIndex((l, i) => i > bornes[3] && m.test(l) && l.trim().length < 100));
+    const [de, a] = [/^4\.6\.?(FERTILITE|FECONDITE|GROSSESSE)/, /^4\.7\.?EFFET/]
+      .map((m) => titresRcp.findIndex((t, i) => i > bornes[3] && m.test(t)));
     rubriques['4.6'] = de > 0 && a > de ? extraire(de, a) : '';
     const k = JSON.stringify(rubriques);
-    if (parties.has(k)) parties.get(k).nom += ` ; ${nom}`;
+    if (parties.has(k)) { if (nom) parties.get(k).nom += ` ; ${nom}`; }
     else parties.set(k, { nom, rubriques });
   });
   return [...parties.values()];
