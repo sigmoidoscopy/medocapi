@@ -23,7 +23,7 @@
     <nav aria-label="Rubriques">
       <a href="#recherche" id="tab-recherche">Recherche</a>
       <a href="#rupture" id="tab-rupture">Rupture <span id="nb-ruptures"></span></a>
-      <a href="#ordonnance" id="tab-ordonnance">Ordonnance <span id="nb-ordonnance"></span></a>
+      <a href="#ordonnance" id="tab-ordonnance">Analyse d'ordonnance <span id="nb-ordonnance"></span></a>
       <a href="#rein" id="tab-rein">Fonction rénale</a>
       <a href="#grossesse" id="tab-grossesse">Grossesse</a>
     </nav>
@@ -38,7 +38,7 @@
   <p id="resume" role="status">Chargement des données…</p>
   <ul id="resultats"></ul>
   <button id="plus" type="button" hidden>Afficher la suite</button>
-  <section id="ordonnance" aria-label="Ordonnance virtuelle" hidden></section>
+  <section id="ordonnance" aria-label="Analyse d'ordonnance" hidden></section>
   <section id="rein" aria-label="Fonction rénale" hidden>
     <div id="rein-avis"></div>
     <form id="clairance" autocomplete="off">
@@ -51,7 +51,7 @@
         <label>Unité <select name="unite"><option value="1">µmol/L</option><option value="8.84">mg/L</option></select></label>
       </div>
       <p id="clairance-resultat" role="status"></p>
-      <p class="note">Formule de Cockcroft et Gault, adulte. Non valable si la créatinine n'est pas stable (insuffisance rénale aiguë) ou pendant la grossesse, et peu fiable aux poids extrêmes et chez le sujet très âgé. Certains RCP donnent leurs seuils en DFG (mL/min/1,73 m²), une mesure différente. Rien n'est envoyé ni enregistré.</p>
+      <p class="note">La clairance (Cockcroft et Gault) sert à lire les seuils des RCP ; le DFG (CKD-EPI) sert quand le RCP donne ses seuils en DFG. Adulte seulement. Non valable si la créatinine n'est pas stable (insuffisance rénale aiguë) ou pendant la grossesse, et peu fiable aux poids extrêmes et chez le sujet très âgé. Rien n'est envoyé ni enregistré.</p>
     </form>
     <div id="rein-liste"></div>
   </section>

@@ -178,12 +178,3 @@ export function choisirParties(parties, nom) {
   // Dosage introuvable : rien ne permet de choisir, tout est montré.
   return propres.length ? { propres, autres: parties.filter((p) => !propres.includes(p)) } : { propres: parties, autres: [] };
 }
-
-const BORNES = { age: [18, 120], poids: [25, 350], creatinine: [20, 2500] };
-
-/** Clairance de la créatinine en mL/min (Cockcroft et Gault, adulte), créatinine en µmol/L ; null si une valeur manque ou est invraisemblable. */
-export function cockcroft({ age, poids, creatinine, femme }) {
-  const valeurs = { age, poids, creatinine };
-  for (const [k, [min, max]] of Object.entries(BORNES)) if (!(valeurs[k] >= min && valeurs[k] <= max)) return null;
-  return ((140 - age) * poids * (femme ? 1.04 : 1.23)) / creatinine;
-}
