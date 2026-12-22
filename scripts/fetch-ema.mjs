@@ -13,6 +13,7 @@ const executer = promisify(execFile);
 const RCP = new URL('../site/rcp/', import.meta.url);
 const OUT = new URL('ema/', RCP);
 const REFRESH = Number(process.env.EMA_REFRESH ?? 150); // par exécution
+const DELAI = Number(process.env.EMA_DELAI ?? 1.5); // secondes entre deux PDF : au-delà, l'EMA répond 429
 const DEADLINE = Date.now() + Number(process.env.EMA_MINUTES ?? 40) * 60_000;
 
 await executer('pdftotext', ['-v']); // arrêt immédiat s'il manque
@@ -36,18 +37,28 @@ const anciens = Object.keys(index).sort((a, b) => index[a].localeCompare(index[b
 const queue = [...manquants, ...anciens];
 let ok = 0;
 let echecs = 0;
+let pauses = 0; // refus 429 d'affilée
+const attendre = (s) => new Promise((r) => setTimeout(r, s * 1000));
 
-async function worker(n) {
-  const pdf = join(tmpdir(), `ema-${process.pid}-${n}.pdf`);
+async function lire() {
+  const pdf = join(tmpdir(), `ema-${process.pid}.pdf`);
   while (queue.length && Date.now() < DEADLINE) {
     if (echecs > 20 && echecs > ok / 5) break; // site indisponible ou PDF modifiés : on s'arrête
     const nom = queue.shift();
-    await new Promise((r) => setTimeout(r, 300)); // courtoisie envers l'EMA
+    await attendre(DELAI);
     try {
       const res = await fetch(voulus.get(nom), {
         headers: { 'user-agent': 'Mozilla/5.0 (compatible; recherche-medicaments)' },
         signal: AbortSignal.timeout(120_000),
       });
+      if (res.status === 429) {
+        // L'EMA demande de ralentir : on attend, puis on reprend le même PDF. Le reste suivra à la prochaine exécution.
+        if (++pauses > 4) { console.log('L\'EMA limite les téléchargements : suite à la prochaine exécution.'); break; }
+        queue.unshift(nom);
+        await attendre(Math.min(Number(res.headers.get('retry-after')) || 60 * pauses, 300));
+        continue;
+      }
+      pauses = 0;
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       await writeFile(pdf, new Uint8Array(await res.arrayBuffer()));
       const { stdout } = await executer('pdftotext', ['-layout', '-enc', 'UTF-8', pdf, '-'], { maxBuffer: 2 ** 28 });
@@ -64,7 +75,7 @@ async function worker(n) {
   }
   await rm(pdf, { force: true });
 }
-await Promise.all([1, 2, 3, 4].map(worker));
+await lire();
 await writeFile(indexFile, JSON.stringify(index));
 console.log(`RCP européens : ${ok} lus, ${echecs} échecs, ${Object.keys(index).length}/${voulus.size} disponibles`);
 if (echecs > 20 && echecs > ok / 5) console.log('::warning::Trop d\'échecs : les RCP européens déjà lus sont conservés.');
