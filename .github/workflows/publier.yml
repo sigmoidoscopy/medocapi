@@ -51,7 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url }}
     # Après une modification du code, on publie vite : les RCP sont rafraîchis
     # par les exécutions planifiées (ou lancées à la main).
     env:
@@ -87,5 +87,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+      # GitHub met parfois quelques secondes à voir l'archive envoyée (« No artifacts named github-pages ») :
+      # on attend un peu, puis on réessaie une fois. Relancer le job entier échouerait, avec deux archives.
+      - run: sleep 15
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+      - id: deploy2
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
