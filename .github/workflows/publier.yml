@@ -2,7 +2,7 @@ name: Publier le site
 
 on:
   push:
-    branches: [main]
+    branches: [claude/project-thread-mrw372] # branche par défaut, la seule publiée
   schedule:
     - cron: '17 4,11 * * *' # deux fois par jour (heure UTC)
   workflow_dispatch:
@@ -28,6 +28,17 @@ jobs:
           node-version: 22
       - run: npm test
       - run: npm run data
+      # Les RCP sont gardés d'une exécution à l'autre : seule la première les télécharge tous.
+      - uses: actions/cache/restore@v4
+        with:
+          path: site/rcp
+          key: rcp-${{ github.run_id }}
+          restore-keys: rcp-
+      - run: npm run rcp
+      - uses: actions/cache/save@v4
+        with:
+          path: site/rcp
+          key: rcp-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

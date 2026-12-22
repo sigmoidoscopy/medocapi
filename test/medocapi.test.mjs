@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { compactMedicament, decode, isoDate, parseDisponibilites } from '../scripts/transform.mjs';
+import { extractRcp } from '../scripts/rcp.mjs';
+import { traduire } from '../site/rcp.js';
 import { avecStatut, buildIndex, equivalents, search } from '../site/search.js';
 
 const med = (cis, nom, substance, extra = {}) => compactMedicament({
@@ -49,4 +51,21 @@ test('ruptures : statut 1 seulement, y compris les spécialités absentes de l\'
 });
 test('équivalents du même groupe générique', () => {
   assert.deepEqual(noms(equivalents(index, index.items[0])), ['CLAMOXYL']);
+});
+
+const fichePage = (reste) => `<button id="tab-fiche-info"></button>${reste}`;
+test('extraction du RCP, du lien EMA, ou de rien', () => {
+  const rcp = fichePage('<div id="tabpanel-rcp-panel"><BODY><p class="AmmAnnexeTitre1">1. X</p><a class="fr-link x" href="#top"></a></BODY></div><div id="tabpanel-notice-panel"><BODY>notice</BODY>');
+  assert.deepEqual(extractRcp(rcp), { html: '<p class="AmmAnnexeTitre1">1. X</p>' });
+  assert.deepEqual(extractRcp(fichePage('<a href="https://www.ema.europa.eu/fr/a_fr.pdf">')), { ema: 'https://www.ema.europa.eu/fr/a_fr.pdf' });
+  assert.deepEqual(extractRcp(fichePage('')), {});
+  assert.throws(() => extractRcp('<h1>Maintenance</h1>'));
+  assert.throws(() => extractRcp(fichePage('<div id="tabpanel-rcp-panel">vide')));
+});
+test('police Symbol de Word : ≥, ≤ et µ gardent leur sens', () => {
+  assert.equal(traduire('³ 65 £ 5 mg ·', 'Symbol'), '≥ 65 ≤ 5 μγ •');
+  assert.equal(traduire('³ 65 mg', 'Arial'), '³ 65 mg');
+  assert.equal(traduire('\uf06d', ''), 'μ');
+  assert.equal(traduire('≥', 'Symbol'), '≥');
+  assert.equal(traduire('§', 'Wingdings'), '▪');
 });

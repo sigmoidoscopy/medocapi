@@ -6,7 +6,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Seg
 a{color:var(--link)}
 :focus-visible{outline:3px solid #ffbf47;outline-offset:2px}
 header{background:var(--head);color:#fff;padding-block:20px 28px}
-h1{font-size:28px;line-height:1.1;margin:0 0 14px}
+h1{display:flex;align-items:center;gap:14px;font-size:28px;line-height:1.1;margin:0 0 14px}
+h1 img{width:64px;height:64px;border-radius:10px;image-rendering:pixelated}
 nav{display:flex;gap:8px;margin-bottom:18px}
 nav a{color:#fff;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:8px}
 nav a:hover{background:#ffffff1f}
@@ -35,6 +36,22 @@ summary:hover .nom{text-decoration:underline}
 .fiche h3{font-size:16px;margin:14px 0 4px}
 .fiche ul{margin:0;padding-left:20px}
 .fiche li{margin:3px 0;overflow-wrap:anywhere}
+.vers-rcp{margin-top:2px}
+.rcp-zone select{font:inherit;width:100%;min-height:44px;padding:8px 10px;margin:4px 0 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:inherit}
+.rcp{border:1px solid var(--line);border-radius:8px;padding:4px 18px;max-height:75vh;overflow:auto;overscroll-behavior:contain}
+.rcp-texte{max-width:75ch;overflow-wrap:break-word}
+.rcp p{margin:8px 0}
+.rcp h4{font-size:18px;margin:26px 0 8px;color:var(--link)}
+.rcp h5{font-size:17px;margin:22px 0 6px}
+.rcp h6{font-size:16px;margin:14px 0 4px;text-decoration:underline}
+.rcp .gras{font-weight:700}
+.rcp .puce{padding-left:20px;margin:4px 0}
+.rcp img{max-width:100%;height:auto;background:#fff}
+.tableau{overflow-x:auto;margin:12px 0}
+.tableau table{border-collapse:collapse;font-size:15px}
+.tableau td,.tableau th{border:1px solid var(--line);padding:4px 8px;vertical-align:top}
+.tableau p{margin:2px 0}
+.note{color:var(--mute);font-size:14px}
 #plus{display:block;margin:18px auto}
 footer{color:var(--mute);font-size:14px;padding-block:8px 32px}
 @media(max-width:560px){summary{grid-template-columns:minmax(0,1fr)}.badges{grid-row:auto;justify-content:start}}

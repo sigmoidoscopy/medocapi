@@ -1,3 +1,4 @@
+import { charger, convertir } from './rcp.js';
 import { STATUTS, avecStatut, buildIndex, equivalents, estCommercialise, search } from './search.js';
 
 const PAGE = 50;
@@ -39,9 +40,51 @@ function bloc(titre, lignes) {
   return lignes.length ? [el('h3', {}, titre), el('ul', {}, ...lignes)] : [];
 }
 
+const officiel = (cis, texte) => el('a', {
+  href: `https://base-donnees-publique.medicaments.gouv.fr/medicament/${cis}/extrait#tab-rcp`,
+  target: '_blank', rel: 'noopener',
+}, texte);
+
+function rcp(item) {
+  const zone = el('div', { className: 'rcp-zone' }, el('p', {}, 'Chargement du RCP…'));
+  charger(item.cis).then((r) => {
+    if (r?.ema) {
+      zone.replaceChildren(el('p', {}, 'Médicament autorisé au niveau européen : son RCP est un PDF publié par l\'EMA. ',
+        el('a', { href: r.ema, target: '_blank', rel: 'noopener' }, 'Ouvrir le RCP (PDF)')));
+      return;
+    }
+    if (!r?.html) {
+      zone.replaceChildren(el('p', {}, r ? 'Aucun RCP publié pour cette spécialité. ' : 'RCP non repris sur ce site. ',
+        officiel(item.cis, 'Voir la fiche officielle')));
+      return;
+    }
+    const { contenu, titres } = convertir(r.html);
+    const choix = el('select', {}, el('option', { value: '' }, 'Aller à la rubrique…'),
+      ...titres.map((t, i) => el('option', { value: i }, t.textContent.trim())));
+    choix.setAttribute('aria-label', 'Aller à une rubrique du RCP');
+    const cadre = el('div', { className: 'rcp', tabIndex: 0 }, contenu);
+    cadre.setAttribute('role', 'region');
+    cadre.setAttribute('aria-label', `RCP de ${item.nom}`);
+    choix.addEventListener('change', () => {
+      const t = titres[choix.value];
+      if (t) cadre.scrollTop += t.getBoundingClientRect().top - cadre.getBoundingClientRect().top - 8;
+    });
+    zone.replaceChildren(choix, cadre, el('p', { className: 'note' },
+      `Texte officiel récupéré le ${new Date(r.recupere).toLocaleDateString('fr-FR')}. `,
+      officiel(item.cis, 'Vérifier sur le site officiel')));
+  }).catch((err) => {
+    console.error(err);
+    zone.replaceChildren(el('p', {}, 'Le RCP n\'a pas pu être chargé. ', officiel(item.cis, 'Le lire sur le site officiel')));
+  });
+  return zone;
+}
+
 function fiche(item) {
   const eq = equivalents(index, item);
-  const div = el('div', { className: 'fiche' },
+  const titreRcp = el('h3', {}, 'Résumé des caractéristiques du produit (RCP)');
+  const versRcp = el('button', { type: 'button', className: 'vers-rcp' }, 'Aller au RCP');
+  versRcp.addEventListener('click', () => titreRcp.scrollIntoView());
+  const div = el('div', { className: 'fiche' }, versRcp,
     ...bloc('Disponibilité (ANSM)', item.dispos.map((d) => ligneDispo(item, d))),
     ...bloc('Composition', item.substances.map(([nom, dose]) => el('li', {}, dose ? `${nom}, ${dose}` : nom))),
     ...bloc('Présentations', item.presentations.map((p) => el('li', {}, [
@@ -61,11 +104,9 @@ function fiche(item) {
       item.titulaire && el('li', {}, `Titulaire : ${item.titulaire}`),
       el('li', {}, [item.amm, item.etat].filter(Boolean).join(' · ')),
       item.surveillance ? el('li', {}, 'Surveillance renforcée (▼)') : null,
-      el('li', {}, `CIS ${item.cis} · `, el('a', {
-        href: `https://base-donnees-publique.medicaments.gouv.fr/medicament/${item.cis}/extrait`,
-        target: '_blank', rel: 'noopener',
-      }, 'Fiche officielle, RCP et notice'))));
+      el('li', {}, `CIS ${item.cis} · `, officiel(item.cis, 'Fiche officielle et notice'))));
   }
+  div.append(titreRcp, rcp(item));
   return div;
 }
 
