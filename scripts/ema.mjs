@@ -1,4 +1,4 @@
-// Rubriques 4.3 et 4.5 d'un RCP européen, à partir du texte du PDF de l'EMA (`pdftotext -layout`).
+// Rubriques d'un RCP européen, à partir du texte du PDF de l'EMA (`pdftotext -layout`).
 
 const TITRES = {
   '4.3': /^\s*4\.\s?3\.?\s+Contre-?\s?indications?\s*$/i,
@@ -48,4 +48,30 @@ export function lireEma(texte) {
   const atc = /code\s+ATC\s*:?\s*([A-Z]\s?\d\s?\d(?:\s?[A-Z]){0,2}(?:\s?\d\s?\d)?)\b/i.exec(texte);
   if (atc) blocs.push({ texte: '5. Propriétés', titre: true }, { texte: `Code ATC : ${atc[1]}` });
   return blocs;
+}
+
+const TITRES_REIN = [/^\s*4\.\s?2\.?\s+Posologie/i, /^\s*4\.\s?3\.?\s+Contre/i, /^\s*4\.\s?4\.?\s+Mises?\s+en\s+garde/i, /^\s*4\.\s?5\.?\s+Interactions?/i];
+
+/**
+ * Rubriques 4.2 à 4.4 pour la fonction rénale, avec leur mise en page. Le PDF contient un RCP par dosage
+ * ou par forme, et la posologie peut y différer : chacun est gardé, les textes identiques sont regroupés.
+ */
+export function lireParties(texte) {
+  // Seul le nombre en bas de page est un numéro de page : ailleurs, un nombre isolé peut être une dose de tableau.
+  const lignes = texte.split('\f').flatMap((page) => page.replace(/\n\s*\d{1,3}\s*$/, '').split('\n'));
+  const debuts = lignes.flatMap((l, i) => (/^\s*1\.\s+D[ÉE]NOMINATION DU M[ÉE]DICAMENT/i.test(l) ? [i] : []));
+  const parties = new Map();
+  debuts.forEach((debut, n) => {
+    const rcp = lignes.slice(debut, debuts[n + 1]);
+    const bornes = TITRES_REIN.map((m) => rcp.findIndex((l) => m.test(l) && l.trim().length < 100));
+    if (bornes.some((b, i) => b < 0 || (i && b <= bornes[i - 1]))) return; // étiquetage, ou RCP illisible
+    const fin = rcp.findIndex((l) => /^\s*2\.\s+COMPOSITION/i.test(l));
+    const nom = rcp.slice(1, fin < 0 ? 4 : fin).map((l) => l.trim()).filter(Boolean).join(' ; ');
+    const rubriques = Object.fromEntries(['4.2', '4.3', '4.4'].map((id, i) => [id,
+      rcp.slice(bornes[i] + 1, bornes[i + 1]).join('\n').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '')]));
+    const k = JSON.stringify(rubriques);
+    if (parties.has(k)) parties.get(k).nom += ` ; ${nom}`;
+    else parties.set(k, { nom, rubriques });
+  });
+  return [...parties.values()];
 }

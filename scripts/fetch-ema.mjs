@@ -1,5 +1,5 @@
-// Lit les RCP européens (PDF de l'EMA) signalés par fetch-rcp.mjs et garde leurs rubriques 4.3 et 4.5
-// dans site/rcp/ema/<nom du PDF>.gz, pour la recherche d'interactions. Demande pdftotext (poppler-utils).
+// Lit les RCP européens (PDF de l'EMA) signalés par fetch-rcp.mjs et garde leurs rubriques 4.2 à 4.5
+// dans site/rcp/ema/<nom du PDF>.gz, pour les interactions et la fonction rénale. Demande pdftotext (poppler-utils).
 // Même principe que fetch-rcp.mjs : d'abord les manquants, puis les plus anciens ; un échec garde la version précédente.
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { lireEma } from './ema.mjs';
+import { lireEma, lireParties } from './ema.mjs';
 
 const executer = promisify(execFile);
 const RCP = new URL('../site/rcp/', import.meta.url);
@@ -32,8 +32,14 @@ for (const nom of Object.keys(index)) {
   await rm(new URL(`${nom}.gz`, OUT), { force: true });
   delete index[nom];
 }
-const manquants = [...voulus.keys()].filter((n) => !index[n]);
-const anciens = Object.keys(index).sort((a, b) => index[a].localeCompare(index[b])).slice(0, REFRESH);
+// Les fichiers d'avant l'onglet « Fonction rénale » n'ont pas de parties : ils sont relus en priorité, et servent en attendant.
+const sansParties = new Set();
+for (const nom of Object.keys(index)) {
+  const lu = await readFile(new URL(`${nom}.gz`, OUT)).then((o) => JSON.parse(gunzipSync(o)), () => ({}));
+  if (!lu.parties) sansParties.add(nom);
+}
+const manquants = [...voulus.keys()].filter((n) => !index[n] || sansParties.has(n));
+const anciens = Object.keys(index).filter((n) => !sansParties.has(n)).sort((a, b) => index[a].localeCompare(index[b])).slice(0, REFRESH);
 const queue = [...manquants, ...anciens];
 let ok = 0;
 let echecs = 0;
@@ -65,7 +71,7 @@ async function lire() {
       const blocs = lireEma(stdout);
       if (!blocs) throw new Error('rubriques 4.3 ou 4.5 introuvables');
       const recupere = new Date().toISOString();
-      await writeFile(new URL(`${nom}.gz`, OUT), gzipSync(JSON.stringify({ recupere, blocs }), { level: 9 }));
+      await writeFile(new URL(`${nom}.gz`, OUT), gzipSync(JSON.stringify({ recupere, blocs, parties: lireParties(stdout) }), { level: 9 }));
       index[nom] = recupere;
       ok++;
     } catch (err) {
