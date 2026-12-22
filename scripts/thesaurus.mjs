@@ -117,6 +117,20 @@ const HORS_INDEX = new Set(['medicaments administres par voie orale', 'medicamen
   'sels de fer par voie injectable', 'theine', 'alcool boisson ou excipient', 'pamplemousse jus et fruit',
   'preservatifs en latex']);
 
+// Règles écrites en toutes lettres sous le titre d'une classe, sans entrée dans le tableau.
+const REGLES = {
+  'antiagregants plaquettaires': { avec: 'AUTRES ANTIAGRÉGANTS PLAQUETTAIRES', niveaux: ['PC'], texte: /L.utilisation de plusieurs antiagrégants.*?régulière\./ },
+  anticholinesterasiques: { avec: 'AUTRES ANTICHOLINESTÉRASIQUES', niveaux: ['PC'], texte: /Il convient de prendre en compte l'association d'un médicament anticholinestérasique.*?digestifs\./ },
+};
+// Texte général à afficher dès qu'un médicament de la classe est présent.
+const REMARQUES = { 'antivitamines k': /De nombreux cas d.augmentation de l.activité des antivitamines K.*(?=\([^()]*fluindione)/ };
+
+function extraire(rubrique, motif) {
+  const trouve = motif.exec(rubrique.notes.join(' '));
+  if (!trouve) throw new Error(`Texte introuvable sous ${rubrique.nom}`);
+  return trouve[0].trim();
+}
+
 /** Données du site, avec la liste des points que le document n'a pas permis de confirmer. */
 export function assembler(rubriques, indexSubstances, indexClasses) {
   const controles = [];
@@ -135,6 +149,7 @@ export function assembler(rubriques, indexSubstances, indexClasses) {
 
   const renvois = {};
   const interactions = new Map();
+  const remarques = {};
   for (const { nom, entrees } of rubriques) {
     for (const e of entrees) {
       const k = cle(e.avec);
@@ -156,11 +171,20 @@ export function assembler(rubriques, indexSubstances, indexClasses) {
   for (const { i, vue, renvoi } of interactions.values()) {
     if (vue === 1 && !renvoi && cle(i.a) !== cle(i.b)) controles.push(`présente une seule fois : ${i.a} + ${i.b}`);
   }
+  for (const rubrique of rubriques.filter((r) => r.entrees.length)) {
+    const k = cle(rubrique.nom);
+    if (REMARQUES[k]) remarques[k] = extraire(rubrique, REMARQUES[k]);
+    if (!REGLES[k]) continue;
+    const { avec, niveaux: n, texte: motif } = REGLES[k];
+    renvois[cle(avec)] = [k];
+    interactions.set(`${k}|${cle(avec)}`, { i: { a: rubrique.nom, b: avec, niveaux: n, risque: extraire(rubrique, motif), conduite: '' } });
+  }
   return {
     controles,
     donnees: {
       substances: Object.fromEntries([...substances.values()].map((s) => [s.nom, [...s.classes]])),
       renvois,
+      remarques,
       interactions: [...interactions.values()].map(({ i }) => i),
     },
   };

@@ -187,7 +187,7 @@ function vueOrdonnance() {
       : 'Chargement du thésaurus des interactions…'));
     return vue;
   }
-  const { interactions, doublons, nonVerifies } = verifier(thesaurus, items);
+  const { interactions, doublons, remarques, nonVerifies } = verifier(thesaurus, items);
   if (nonVerifies.length) {
     vue.push(el('div', { className: 'avis' }, el('strong', {}, 'Vérification incomplète'),
       el('ul', {}, ...nonVerifies.map(({ item, absentes, partiel }) => el('li', {}, `${item.nom} : `
@@ -199,6 +199,9 @@ function vueOrdonnance() {
       el('ul', {}, ...doublons.map((d) => el('li', {}, `${d.substance} : ${d.x.nom} et ${d.y.nom}`)))));
   }
   if (items.length > 1) {
+    for (const r of remarques) {
+      vue.push(el('details', { className: 'avis' }, el('summary', {}, el('strong', {}, 'Antivitamine K : remarque du thésaurus sur les antibiotiques et l\'INR')), el('p', {}, r)));
+    }
     vue.push(el('h2', {}, interactions.length
       ? pluriel(interactions.length, 'interaction trouvée', 'interactions trouvées')
       : 'Aucune interaction trouvée dans le thésaurus'),

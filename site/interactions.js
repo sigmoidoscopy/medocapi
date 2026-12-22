@@ -46,6 +46,9 @@ const EXCLUS = [
   [/recombinant/, 'virus varicelle zona'],
 ];
 
+// Le thésaurus réserve ces classes à la voie injectable.
+const INJECTABLE_SEULEMENT = { erythromycine: /torsad/, vincamine: /torsad/, 'amphotericine b': /hypokaliemiants/ };
+
 const VIDES = new Set(['d', 'de', 'du', 'des', 'l', 'le', 'la', 'les', 'et', 'en', 'a', 'au']);
 const mots = (k) => k.split(' ').filter((m) => m && !VIDES.has(m));
 
@@ -67,7 +70,7 @@ export function preparer(thesaurus) {
   const parCle = new Map(substances.map((s) => [s.cle, s]));
   const synonymes = Object.entries(SYNONYMES)
     .map(([k, nom]) => ({ mots: mots(k), substance: parCle.get(cle(nom)) })).filter((s) => s.substance);
-  return { substances, synonymes, parEntite, cache: new Map() };
+  return { substances, synonymes, parEntite, remarques: thesaurus.remarques ?? {}, cache: new Map() };
 }
 
 /**
@@ -107,7 +110,10 @@ export function analyser(ref, item) {
   for (const [nom] of item.substances) {
     const vues = reconnaitre(ref, nom);
     if (!vues.length) absentes.add(nom);
-    for (const s of vues) connues.set(s.cle, s);
+    for (const s of vues) {
+      const reserve = item.voies?.length && !parVoie(item, /intraveineuse/) && INJECTABLE_SEULEMENT[s.cle];
+      connues.set(s.cle, reserve ? { ...s, classes: s.classes.filter((c) => !reserve.test(c)) } : s);
+    }
   }
   // La BDPM cite souvent le sel puis la substance seule : un seul des deux suffit.
   const uniques = [...absentes].filter((n) => ![...absentes]
@@ -140,11 +146,11 @@ export function verifier(ref, items) {
   analyses.forEach((x, n) => {
     for (const y of analyses.slice(n + 1)) {
       const trouvees = new Set();
-      const communes = x.connues.filter((s) => y.connues.includes(s));
+      const communes = x.connues.filter((s) => y.connues.some((t) => t.cle === s.cle));
       if (communes.length) doublons.push({ x: x.item, y: y.item, substance: communes[0].nom });
       for (const s1 of [...x.connues, ...x.generales]) {
         for (const s2 of [...y.connues, ...y.generales]) {
-          if (s1 !== s2 && !(s1.generale && s2.generale)) for (const i of entre(ref, s1, s2)) trouvees.add(i);
+          if (s1.cle !== s2.cle && !(s1.generale && s2.generale)) for (const i of entre(ref, s1, s2)) trouvees.add(i);
         }
       }
       for (const i of trouvees) interactions.push({ x: x.item, y: y.item, ...i });
@@ -154,6 +160,8 @@ export function verifier(ref, items) {
   return {
     interactions,
     doublons,
+    remarques: Object.entries(ref.remarques)
+      .filter(([classe]) => analyses.some((a) => a.connues.some((s) => s.classes.includes(classe)))).map(([, texte]) => texte),
     nonVerifies: analyses.filter((a) => a.absentes.length || !a.item.substances.length)
       .map(({ item, connues, absentes }) => ({ item, absentes, partiel: connues.length > 0 })),
   };

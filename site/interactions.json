@@ -4231,7 +4231,16 @@
   ],
   "autres sympathomimetiques indirects": [
    "sympathomimetiques indirects"
+  ],
+  "autres antiagregants plaquettaires": [
+   "antiagregants plaquettaires"
+  ],
+  "autres anticholinesterasiques": [
+   "anticholinesterasiques"
   ]
+ },
+ "remarques": {
+  "antivitamines k": "De nombreux cas d’augmentation de l’activité des antivitamines K ont été rapportés chez des patients recevant des antibiotiques. Le contexte infectieux ou inflammatoire marqué, l’âge et l’état général du patient apparaissent comme des facteurs de risque. Dans ces circonstances, il apparaît difficile de faire la part entre la pathologie infectieuse et son traitement dans la survenue du déséquilibre de l’INR. Cependant, certaines classes d’antibiotiques sont davantage impliquées : il s’agit notamment des fluoroquinolones, des macrolides, des cyclines, du cotrimoxazole et de certaines céphalosporines, qui imposent, dans ces conditions, de renforcer la surveillance de l'INR. Certaines céphalosporines (céfamandole, ceftriaxone, céfazoline), la clindamycine, semblent interagir au niveau de l’hémostase avec apparition d’anticorps anti facteur V. Enfin, la tigécycline et le danazol possèdent une action fibrinolytique propre. AVK et INR Chez un patient traité par antivitamines K, il convient de contrôler l’INR à chaque initiation ou suppression d’un ou plusieurs médicaments. La modification soudaine des habitudes alimentaires doit être également prise en compte et la régularité est préconisée pour le maintien à l’équilibre de l’INR. Les aliments riches en vitamine K sont essentiellement représentés par les choux, épinards, brocolis, certaines salades."
  },
  "interactions": [
   {
@@ -18914,6 +18923,24 @@
     "PC"
    ],
    "risque": "Augmentation des concentrations de venlafaxine avec risque de surdosage.",
+   "conduite": ""
+  },
+  {
+   "a": "ANTIAGRÉGANTS PLAQUETTAIRES",
+   "b": "AUTRES ANTIAGRÉGANTS PLAQUETTAIRES",
+   "niveaux": [
+    "PC"
+   ],
+   "risque": "L’utilisation de plusieurs antiagrégants plaquettaires majore le risque de saignement, de même que leur association à l’héparine et aux molécules apparentées, aux anticoagulants oraux et aux thrombolytiques, et doit être prise en compte en maintenant une surveillance clinique régulière.",
+   "conduite": ""
+  },
+  {
+   "a": "ANTICHOLINESTÉRASIQUES",
+   "b": "AUTRES ANTICHOLINESTÉRASIQUES",
+   "niveaux": [
+    "PC"
+   ],
+   "risque": "Il convient de prendre en compte l'association d'un médicament anticholinestérasique, donné dans une indication telle que la myasthénie ou l'atonie intestinale, à un autre anticholinestérasique donné dans la maladie d'Alzheimer, en raison d'un risque d'addition des effets indésirables de type cholinergique, notamment digestifs.",
    "conduite": ""
   }
  ]

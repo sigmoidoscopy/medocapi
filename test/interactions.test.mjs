@@ -76,3 +76,11 @@ test('lecture du PDF : colonnes, titres et entrées', () => {
   assert.deepEqual(r.entrees[0].risque.map((l) => l.texte), ['Risque', 'grave.']);
   assert.deepEqual(r.entrees[0].conduite.map((l) => l.texte), ['CONTRE-INDICATION']);
 });
+test('règles écrites sous le titre des classes, et réserves de voie', () => {
+  assert.equal(pire(med('A', 'CLOPIDOGREL'), med('B', 'TICAGRÉLOR')), 'PC');
+  assert.equal(pire(med('A', 'DONÉPÉZIL'), med('B', 'PYRIDOSTIGMINE')), 'PC');
+  assert.match(verifier(reel, [med('A', 'WARFARINE SODIQUE'), med('B', 'AMOXICILLINE')]).remarques[0], /INR/);
+  const erythro = (voie) => ({ ...med('A', 'ÉRYTHROMYCINE'), voies: [voie] });
+  assert.match(pire(erythro('intraveineuse'), med('B', 'CITALOPRAM')), /CI/);
+  assert.equal(pire(erythro('orale'), med('B', 'CITALOPRAM')), undefined);
+});
