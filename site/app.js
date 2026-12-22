@@ -1,5 +1,5 @@
 import { charger, convertir } from './rcp.js';
-import { NIVEAUX, preparer, verifier } from './interactions.js';
+import { NIVEAUX, preparer, verifier, voieLocale } from './interactions.js';
 import { STATUTS, avecStatut, buildIndex, equivalents, estCommercialise, search } from './search.js';
 
 const PAGE = 50;
@@ -150,13 +150,15 @@ function suggestion(item) {
 }
 
 function carteInteraction(i) {
+  const locales = [i.x, i.y].filter(voieLocale).map((m) => `${m.nom} (voie ${voieLocale(m)})`);
   return el('li', { className: `interaction ${NIVEAUX[i.niveaux[0]].classe}` },
     el('p', { className: 'niveau' }, i.niveaux.map((n) => NIVEAUX[n].long).join(' ou ')
       + (i.niveaux.length > 1 ? ', selon le cas' : '')),
     el('p', { className: 'nom' }, `${i.x.nom} + ${i.y.nom}`),
     el('p', { className: 'sous' }, `Thésaurus : ${i.a} + ${i.b}`),
     i.risque ? el('p', {}, i.risque) : null,
-    i.conduite ? el('p', {}, el('strong', {}, 'Conduite à tenir : '), i.conduite) : null);
+    i.conduite ? el('p', {}, el('strong', {}, 'Conduite à tenir : '), i.conduite) : null,
+    locales.length ? el('p', { className: 'sous' }, `Voie locale : ${locales.join(', ')}. Le passage dans le sang est à apprécier, le thésaurus vise surtout la voie générale.`) : null);
 }
 
 function vueOrdonnance() {
@@ -203,8 +205,8 @@ function vueOrdonnance() {
     el('ul', { className: 'interactions' }, ...interactions.map(carteInteraction)));
   }
   vue.push(el('p', { className: 'note' },
-    'L\'absence d\'interaction trouvée ne veut pas dire absence de risque. Cette aide ne tient compte ni de la dose, ni de la voie, '
-    + 'ni du patient, et n\'est pas un logiciel d\'aide à la prescription certifié. ',
+    'L\'absence d\'interaction trouvée ne veut pas dire absence de risque : un médicament plus récent que le thésaurus peut y manquer. Cette aide ne tient compte ni de la dose, ni de la voie, '
+    + 'ni du patient, ni de l\'alcool ou du pamplemousse, et n\'est pas un logiciel d\'aide à la prescription certifié. ',
     el('a', { href: infosThesaurus.page, target: '_blank', rel: 'noopener' }, `Thésaurus ANSM, version de ${infosThesaurus.version}`),
     '. L\'ordonnance reste dans cet onglet du navigateur et s\'efface à sa fermeture.'));
   return vue;
