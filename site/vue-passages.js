@@ -186,8 +186,9 @@ function liensCrat(item) {
   if (!noms.length || item.substances.some(([nom]) => /hom[ée]opath/i.test(nom))) return null;
   const lien = (href, texte) => [el('a', { href, target: '_blank', rel: 'noopener' }, texte), ' '];
   return el('p', { className: 'crat' }, ...noms.flatMap((nom) => {
-    const fiches = FICHES_CRAT[cle(nom)] ?? [];
-    return [...fiches.flatMap((n, i) => lien(`https://www.lecrat.fr/${n}/`, `Fiche CRAT : ${nom}${fiches.length > 1 ? ` (page ${i + 1})` : ''}`)),
+    const connues = FICHES_CRAT[cle(nom)] ?? [];
+    const fiches = Array.isArray(connues) ? connues.map((n, i) => [n, connues.length > 1 ? ` (page ${i + 1})` : '']) : Object.entries(connues).map(([sujet, n]) => [n, ` (${sujet})`]);
+    return [...fiches.flatMap(([n, precision]) => lien(`https://www.lecrat.fr/${n}/`, `Fiche CRAT : ${nom}${precision}`)),
       ...lien(`https://www.lecrat.fr/?s=${encodeURIComponent(nom)}`, fiches.length ? 'Recherche CRAT' : `Chercher « ${nom} » sur le site du CRAT`)];
   }));
 }
