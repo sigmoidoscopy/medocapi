@@ -52,6 +52,13 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
+    # Après une modification du code, on publie vite : les RCP sont rafraîchis
+    # par les exécutions planifiées (ou lancées à la main).
+    env:
+      RCP_REFRESH: ${{ github.event_name == 'push' && '0' || '1500' }}
+      RCP_MINUTES: ${{ github.event_name == 'push' && '5' || '150' }}
+      EMA_REFRESH: ${{ github.event_name == 'push' && '0' || '150' }}
+      EMA_MINUTES: ${{ github.event_name == 'push' && '1' || '40' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
