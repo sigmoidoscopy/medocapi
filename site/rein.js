@@ -1,9 +1,11 @@
-// Repère dans un RCP (rubriques 4.2, 4.3 et 4.4) ce qui concerne la fonction rénale.
+// Repère dans un RCP ce qui concerne la fonction rénale (4.2 à 4.4), ou la grossesse et l'allaitement (4.3, 4.4 et 4.6).
 // Les passages sont rendus tels quels et dans l'ordre : aucune dose n'est calculée ni résumée.
 // En cas de doute sur la fin d'un passage, on en montre trop plutôt que pas assez.
 import { cle } from './interactions.js';
 
 const RENAL = /\b(renal(e|es)?|renaux|creatinin\w*|dialys\w*|hemodialys\w*|predialys\w*|dfge?|tfge?|cl ?cr|clcreat|filtration glomerulaire|reins?|nephr\w*|anuri\w*|ckd|irc|irt)\b/;
+// « Femmes en âge de procréer », « contraception » : souvent la seule trace d'un risque pour la grossesse en 4.3 et 4.4.
+const GROSSESSE = /\b(femmes?|grossesses?|enceintes?|procreer|procreation|concevoir|conception|contracepti\w*|allait\w*|lactation|lait maternel|f(oe|e|\s?)t(us|al\w*|aux)|foeto\w*|embryo\w*|teratogen\w*|in utero|nouveau nes?)\b/;
 // Titres qui ouvrent un autre sujet et ferment donc un passage sur le rein.
 const AUTRE_SUJET = /hepati|ages?\b|agees?\b|pediatri|mode d administration|voie d administration|duree d|\bpoids\b|\bsexe\b|ethni|\brace|oubli|grossesse|cardiaque|surveillance therapeutique|arret du traitement/;
 const NORMALE = /^(?!.*(insuffisan|altere|dialys|anormale)).*fonction renale (est )?normale/;
@@ -13,20 +15,20 @@ const PUCE_TITRE = /insuffisan|altere|dialys|clairance/;
 const NOTE = /^(\(?[a-z\d]\)?\s?(?=[A-ZÀ-Ü])|\(?[a-z\d]\)\s|[a-z]\s|\*|†|‡|#|\+|§|\(\d)/;
 const MAX_SUITE = 40;
 
-const estRenal = (u) => RENAL.test(cle(u.texte));
 const estPuce = (u) => u.puce || PUCE.test(u.texte);
 const court = (u) => !u.tableau && u.texte.length < 110 && !/[.;,]$/.test(u.texte);
-const estTitre = (u) => !u.tableau && (u.titre || (court(u) && !estPuce(u) && !/:$/.test(u.texte) && /^\p{Lu}/u.test(u.texte)));
+export const estTitre = (u) => !u.tableau && (u.titre || (court(u) && !estPuce(u) && !/:$/.test(u.texte) && /^\p{Lu}/u.test(u.texte)));
 
 /**
  * unites : paragraphes, puces et tableaux d'une rubrique, dans l'ordre, { texte, titre?, rang?, tableau?, puce? }.
  * Renvoie des extraits [{ contexte, unites, coupe }] : contexte est l'intertitre dont dépend l'extrait.
  */
-export function passagesRein(unites, { liste = false } = {}) {
+export function passages(unites, { liste = false, motif = RENAL } = {}) {
+  const concerne = (u) => motif.test(cle(u.texte));
   const garde = new Set();
   const coupes = new Set();
   unites.forEach((u, i) => {
-    if (!estRenal(u)) return;
+    if (!concerne(u)) return;
     // « Adultes dont la fonction rénale est normale » ouvre la posologie habituelle, pas une adaptation.
     if (estTitre(u) && NORMALE.test(cle(u.texte))) return;
     garde.add(i);
@@ -37,7 +39,7 @@ export function passagesRein(unites, { liste = false } = {}) {
       for (; j < unites.length; j++) {
         const v = unites[j];
         const titre = estTitre(v) || (estPuce(u) && estPuce(v) && court(v));
-        if (titre && !estRenal(v) && (AUTRE_SUJET.test(cle(v.texte)) || (v.rang && u.rang && v.rang < u.rang))) break;
+        if (titre && !concerne(v) && (AUTRE_SUJET.test(cle(v.texte)) || (v.rang && u.rang && v.rang < u.rang))) break;
         if (j - i > MAX_SUITE) { coupes.add(j - 1); break; }
         garde.add(j);
       }
@@ -72,10 +74,10 @@ export function passagesRein(unites, { liste = false } = {}) {
   return extraits;
 }
 
-const RUBRIQUES = ['4.2', '4.3', '4.4'];
+const RUBRIQUES = ['4.2', '4.3', '4.4', '4.6'];
 
 /** Range les unités d'un RCP entier par rubrique ; une rubrique absente ou vide n'est pas dans le résultat. */
-export function rubriquesRein(unites) {
+export function rubriquesRcp(unites) {
   const out = {};
   let courante = null;
   for (const u of unites) {
@@ -91,8 +93,17 @@ export function rubriquesRein(unites) {
 
 /** Passages par rubrique ; null pour une rubrique qui n'a pas pu être lue, à ne pas confondre avec une liste vide. */
 export function lireRein(rubriques) {
-  const lire = (id, options) => (rubriques[id] ? passagesRein(rubriques[id], options) : null);
+  const lire = (id, options) => (rubriques[id] ? passages(rubriques[id], options) : null);
   return { posologie: lire('4.2'), contreIndications: lire('4.3', { liste: true }), precautions: lire('4.4') };
+}
+
+/** La rubrique 4.6 est donnée en entier : rien n'y est trié. */
+export function lireGrossesse(rubriques) {
+  const lire = (id, options) => (rubriques[id] ? passages(rubriques[id], { ...options, motif: GROSSESSE }) : null);
+  return {
+    grossesse: rubriques['4.6'] ? [{ contexte: null, unites: rubriques['4.6'], coupe: false }] : null,
+    contreIndications: lire('4.3', { liste: true }), precautions: lire('4.4'),
+  };
 }
 
 const propre = (s) => s.replace(/[\u0000-\u001f\u0080-\u00a0\s]+/g, ' ').trim();
@@ -145,9 +156,11 @@ export function unitesTexte(texte) {
       const precedente = out.at(-1);
       // Une phrase coupée par un saut de page continue dans le bloc suivant.
       const suite = i === 0 && precedente && !precedente.tableau && !/[.:;]$/.test(precedente.texte) && /^\p{Ll}/u.test(l) && !PUCE.test(brute);
-      if ((debut && !suite) || PUCE.test(brute)) out.push({ texte: l });
+      // « Allaitement », collé sous la dernière phrase du paragraphe précédent.
+      const intertitre = l.length < 45 && /^\p{Lu}/u.test(l) && !/[.,;:]$/.test(l) && /[.]$/.test(precedente?.texte ?? '');
+      if ((debut && !suite) || intertitre || PUCE.test(brute)) out.push({ texte: l });
       else precedente.texte += ` ${l}`;
-      debut = l.length < 70 && !/[,;]$/.test(l) && /^\p{Lu}/u.test(propre(lignes[i + 1] ?? '')) && lignes[i + 1].search(/\S/) <= retrait;
+      debut = intertitre || l.length < 70 && !/[,;]$/.test(l) && /^\p{Lu}/u.test(propre(lignes[i + 1] ?? '')) && lignes[i + 1].search(/\S/) <= retrait;
     });
   }
   return out;

@@ -88,12 +88,13 @@ footer{color:var(--mute);font-size:14px;padding-block:8px 32px}
 .champs label{display:grid;gap:4px;font-weight:600}
 .champs :is(input,select){font:inherit;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:inherit}
 #clairance-resultat{font-size:20px;min-height:1.5em;margin:12px 0 4px}
-.rein h3{font-size:18px;margin:0 0 4px}
-.rein h4{font-size:16px;margin:16px 0 4px}
-.rein p{white-space:normal}
-.rein .gras,.rein .Gras{font-weight:700}
-.rein .puce{padding-left:20px}
-.rein pre{font:14px/1.45 ui-monospace,Consolas,monospace;overflow-x:auto;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0}
-.rein details{margin-top:14px}
+.passages h3{font-size:18px;margin:0 0 4px}
+.passages h4{font-size:16px;margin:16px 0 4px}
+.passages p{white-space:normal}
+.passages .gras,.passages .Gras{font-weight:700}
+.passages .puce{padding-left:20px}
+.passages pre{font:14px/1.45 ui-monospace,Consolas,monospace;overflow-x:auto;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0}
+.passages details{margin-top:14px}
 .non-trouve{color:var(--mute)}
 .non-lu{color:var(--rupture)}
+.crat a{display:inline-block;font-weight:600;padding:8px 14px;margin:4px 6px 4px 0;border:1px solid var(--line);border-radius:8px}

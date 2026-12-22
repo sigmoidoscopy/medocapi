@@ -50,10 +50,10 @@ export function lireEma(texte) {
   return blocs;
 }
 
-const TITRES_REIN = [/^\s*4\.\s?2\.?\s+Posologie/i, /^\s*4\.\s?3\.?\s+Contre/i, /^\s*4\.\s?4\.?\s+Mises?\s+en\s+garde/i, /^\s*4\.\s?5\.?\s+Interactions?/i];
+const TITRES_PARTIES = [/^\s*4\.\s?2\.?\s+Posologie/i, /^\s*4\.\s?3\.?\s+Contre/i, /^\s*4\.\s?4\.?\s+Mises?\s+en\s+garde/i, /^\s*4\.\s?5\.?\s+Interactions?/i];
 
 /**
- * Rubriques 4.2 à 4.4 pour la fonction rénale, avec leur mise en page. Le PDF contient un RCP par dosage
+ * Rubriques 4.2 à 4.4 et 4.6 (fonction rénale, grossesse et allaitement), avec leur mise en page. Le PDF contient un RCP par dosage
  * ou par forme, et la posologie peut y différer : chacun est gardé, les textes identiques sont regroupés.
  */
 export function lireParties(texte) {
@@ -63,12 +63,16 @@ export function lireParties(texte) {
   const parties = new Map();
   debuts.forEach((debut, n) => {
     const rcp = lignes.slice(debut, debuts[n + 1]);
-    const bornes = TITRES_REIN.map((m) => rcp.findIndex((l) => m.test(l) && l.trim().length < 100));
+    const bornes = TITRES_PARTIES.map((m) => rcp.findIndex((l) => m.test(l) && l.trim().length < 100));
     if (bornes.some((b, i) => b < 0 || (i && b <= bornes[i - 1]))) return; // étiquetage, ou RCP illisible
     const fin = rcp.findIndex((l) => /^\s*2\.\s+COMPOSITION/i.test(l));
     const nom = rcp.slice(1, fin < 0 ? 4 : fin).map((l) => l.trim()).filter(Boolean).join(' ; ');
-    const rubriques = Object.fromEntries(['4.2', '4.3', '4.4'].map((id, i) => [id,
-      rcp.slice(bornes[i] + 1, bornes[i + 1]).join('\n').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '')]));
+    const extraire = (de, a) => rcp.slice(de + 1, a).join('\n').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
+    const rubriques = Object.fromEntries(['4.2', '4.3', '4.4'].map((id, i) => [id, extraire(bornes[i], bornes[i + 1])]));
+    // Vide si la rubrique est introuvable : le site la signale alors comme non lue.
+    const [de, a] = [/^\s*4\.\s?6\.?\s+\p{Lu}/u, /^\s*4\.\s?7\.?\s+\p{Lu}/u]
+      .map((m) => rcp.findIndex((l, i) => i > bornes[3] && m.test(l) && l.trim().length < 100));
+    rubriques['4.6'] = de > 0 && a > de ? extraire(de, a) : '';
     const k = JSON.stringify(rubriques);
     if (parties.has(k)) parties.get(k).nom += ` ; ${nom}`;
     else parties.set(k, { nom, rubriques });

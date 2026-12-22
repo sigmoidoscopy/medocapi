@@ -1,10 +1,11 @@
 import { blocs, charger, chargerEma, convertir } from './rcp.js';
 import { citations, lireRcp, signature, termes } from './interactions-rcp.js';
 import { NIVEAUX, preparer, verifier, voieLocale } from './interactions.js';
-import { avertissementRein, brancherClairance, ficheRein } from './vue-rein.js';
+import { avertissementGrossesse, avertissementRein, brancherClairance, fichePassages } from './vue-passages.js';
 import { STATUTS, avecStatut, buildIndex, equivalents, estCommercialise, search } from './search.js';
 
 const PAGE = 50;
+const ONGLETS = ['recherche', 'rupture', 'ordonnance', 'rein', 'grossesse'];
 const $ = (id) => document.getElementById(id);
 const state = { onglet: 'recherche', statut: 1, limite: PAGE };
 let index;
@@ -302,11 +303,12 @@ function lignesOrdonnance(items) {
   }));
 }
 
-function vueRein() {
+/** Onglets « rein » et « grossesse » : une carte par médicament de l'ordonnance. */
+function vuePassages(sujet, sur) {
   const items = ordonnance.lire().map((cis) => index.parCis.get(cis)).filter(Boolean);
-  if (!items.length) return [el('p', {}, 'Cherchez un médicament ci-dessus, puis ajoutez-le : les passages de son RCP sur la fonction rénale s\'affichent ici. La liste est la même que dans l\'onglet Ordonnance.')];
+  if (!items.length) return [el('p', {}, `Cherchez un médicament ci-dessus, puis ajoutez-le : ce que dit son RCP sur ${sur} s'affiche ici. La liste est la même que dans l'onglet Ordonnance.`)];
   return [el('h2', {}, `${pluriel(items.length, 'médicament', 'médicaments')} de l'ordonnance`), lignesOrdonnance(items),
-    ...items.map((item) => ficheRein(item, officiel))];
+    ...items.map((item) => fichePassages(item, officiel, sujet))];
 }
 
 function vueOrdonnance() {
@@ -388,16 +390,18 @@ function carte(item) {
 function render() {
   const q = $('q').value.trim();
   const rupture = state.onglet === 'rupture';
-  for (const t of ['recherche', 'rupture', 'ordonnance', 'rein']) {
+  for (const t of ONGLETS) {
     if (t === state.onglet) $(`tab-${t}`).setAttribute('aria-current', 'page');
     else $(`tab-${t}`).removeAttribute('aria-current');
   }
   const rein = state.onglet === 'rein';
-  const prescrire = rein || state.onglet === 'ordonnance';
+  const grossesse = state.onglet === 'grossesse';
+  const prescrire = rein || grossesse || state.onglet === 'ordonnance';
   $('filtres-rupture').hidden = !rupture;
   $('filtres-recherche').hidden = rupture || prescrire;
-  $('ordonnance').hidden = !prescrire || rein;
+  $('ordonnance').hidden = state.onglet !== 'ordonnance';
   $('rein').hidden = !rein;
+  $('grossesse').hidden = !grossesse;
   $('q-label').textContent = prescrire ? 'Ajouter un médicament : nom, substance active ou code' : rupture ? 'Filtrer la liste par nom, substance active ou code' : 'Nom, substance active ou code CIP / CIS';
   if (!index) return;
 
@@ -418,14 +422,15 @@ function render() {
   }
   $('resume').textContent = resume;
   $('resultats').replaceChildren(...trouves.slice(0, state.limite).map(prescrire ? suggestion : carte));
-  if (rein) $('rein-liste').replaceChildren(...vueRein());
+  if (rein) $('rein-liste').replaceChildren(...vuePassages('rein', 'la fonction rénale'));
+  else if (grossesse) $('grossesse').replaceChildren(avertissementGrossesse(), ...vuePassages('grossesse', 'la grossesse et l\'allaitement'));
   else if (prescrire) $('ordonnance').replaceChildren(...vueOrdonnance());
   $('plus').hidden = trouves.length <= state.limite;
 }
 
 function lireAdresse(adresse = location.hash) {
   const [onglet, q = ''] = adresse.slice(1).split('/');
-  state.onglet = ['rupture', 'ordonnance', 'rein'].includes(onglet) ? onglet : 'recherche';
+  state.onglet = ONGLETS.includes(onglet) ? onglet : 'recherche';
   state.limite = PAGE;
   try { $('q').value = decodeURIComponent(q); } catch { $('q').value = ''; }
   render();
@@ -461,7 +466,7 @@ $('q').addEventListener('input', () => { clearTimeout(delai); delai = setTimeout
 $('commercialises').addEventListener('change', saisie);
 $('plus').addEventListener('click', () => { state.limite += PAGE; render(); });
 window.addEventListener('hashchange', () => lireAdresse());
-for (const t of ['recherche', 'rupture', 'ordonnance', 'rein']) {
+for (const t of ONGLETS) {
   $(`tab-${t}`).addEventListener('click', (e) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return; // ouverture dans un nouvel onglet
     e.preventDefault(); // dans un aperçu intégré, suivre le lien quitterait la page

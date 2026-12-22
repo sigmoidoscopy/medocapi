@@ -97,7 +97,7 @@ export function blocs(contenu) {
         rang: /^H/.test(n.tagName) ? Number(n.tagName[1]) : undefined }));
 }
 
-/** RCP européen : { recupere, blocs (4.3 et 4.5), parties (4.2 à 4.4, une par dosage) }, ou null si le PDF n'a pas été lu. */
+/** RCP européen : { recupere, blocs (4.3 et 4.5), parties (4.2 à 4.4 et 4.6, une par dosage) }, ou null si le PDF n'a pas été lu. */
 export const chargerEma = (adresse) => lire(`rcp/ema/${adresse.split('/').at(-1).replace(/\.pdf$/i, '')}.gz`);
 
 /** Renvoie { recupere, html } ou { recupere, ema } ou { recupere }, ou null si le RCP n'est pas dans le site. */
