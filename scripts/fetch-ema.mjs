@@ -36,7 +36,7 @@ for (const nom of Object.keys(index)) {
 const incomplets = new Map(); // nom -> 1 si le fichier a déjà une partie des rubriques, 0 sinon
 for (const nom of Object.keys(index)) {
   const lu = await readFile(new URL(`${nom}.gz`, OUT)).then((o) => JSON.parse(gunzipSync(o)), () => ({}));
-  if (!lu.parties?.every((p) => '4.6' in p.rubriques)) incomplets.set(nom, lu.parties ? 1 : 0);
+  if (!lu.parties?.length || !lu.parties.every((p) => '4.6' in p.rubriques)) incomplets.set(nom, lu.parties?.length ? 1 : 0);
 }
 const manquants = [...voulus.keys()].filter((n) => !index[n] || incomplets.has(n))
   .sort((a, b) => (incomplets.get(a) ?? 0) - (incomplets.get(b) ?? 0)); // les moins complets d'abord
