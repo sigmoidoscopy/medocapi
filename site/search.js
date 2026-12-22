@@ -1,0 +1,73 @@
+// Logique de recherche, sans accès à la page (testée dans test/).
+
+export const STATUTS = {
+  1: { court: 'Rupture', long: 'Rupture de stock', classe: 'rupture' },
+  2: { court: 'Tension', long: "Tension d'approvisionnement", classe: 'tension' },
+  3: { court: 'Arrêt', long: 'Arrêt de commercialisation', classe: 'arret' },
+  4: { court: 'Remise à disposition', long: 'Remise à disposition', classe: 'remise' },
+};
+
+export const normalize = (s) =>
+  s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/œ/g, 'oe').replace(/(\d),(\d)/g, '$1.$2');
+
+export const estCommercialise = (m) => /^commercialis/i.test(m.etat);
+
+export function buildIndex({ medicaments, disponibilites }) {
+  const parCis = new Map();
+  const parGroupe = new Map();
+  for (const m of medicaments) {
+    const item = { ...m, dispos: [] };
+    item.nomNorm = normalize(m.nom);
+    item.subNorm = normalize(m.substances.map(([nom]) => nom).join(' '));
+    item.codes = [m.cis, ...m.presentations.flatMap((p) => [p.cip13, p.cip7])].filter(Boolean);
+    parCis.set(m.cis, item);
+    for (const g of m.groupes) {
+      if (!parGroupe.has(g)) parGroupe.set(g, []);
+      parGroupe.get(g).push(item);
+    }
+  }
+  for (const d of disponibilites) {
+    // Une spécialité signalée par l'ANSM mais absente de l'API doit rester visible.
+    if (!parCis.has(d.cis)) {
+      parCis.set(d.cis, {
+        cis: d.cis, nom: `Spécialité CIS ${d.cis} (nom absent de l'API)`, forme: '', voies: [], amm: '', etat: '',
+        titulaire: '', surveillance: false, substances: [], conditions: [], groupes: [], presentations: [],
+        nomNorm: '', subNorm: '', codes: [d.cis, d.cip13].filter(Boolean), dispos: [], inconnu: true,
+      });
+    }
+    parCis.get(d.cis).dispos.push(d);
+  }
+  return { items: [...parCis.values()], parGroupe };
+}
+
+function score(item, query, tokens) {
+  if (!tokens.length) return 1;
+  const code = query.replace(/\s/g, '');
+  if (/^\d{7,13}$/.test(code)) return item.codes.some((c) => c.startsWith(code)) ? 10 : 0;
+  const hay = `${item.nomNorm} ${item.subNorm}`;
+  if (!tokens.every((t) => hay.includes(t))) return 0;
+  if (item.nomNorm.startsWith(query)) return 5;
+  if (item.nomNorm.startsWith(tokens[0])) return 4;
+  if (item.subNorm.startsWith(tokens[0])) return 3;
+  if (hay.includes(` ${tokens[0]}`)) return 2;
+  return 1;
+}
+
+export function search(items, text) {
+  const query = normalize(text).trim();
+  const tokens = query.split(/\s+/).filter(Boolean);
+  return items
+    .map((item) => ({ item, s: score(item, query, tokens) }))
+    .filter((r) => r.s > 0)
+    .sort((a, b) => b.s - a.s || a.item.nom.localeCompare(b.item.nom, 'fr', { numeric: true }))
+    .map((r) => r.item);
+}
+
+export const avecStatut = (items, statut) => items.filter((i) => i.dispos.some((d) => d.statut === statut));
+
+/** Autres spécialités commercialisées des mêmes groupes génériques. */
+export function equivalents(index, item) {
+  const out = new Set(item.groupes.flatMap((g) => index.parGroupe.get(g) ?? []));
+  out.delete(item);
+  return [...out].filter(estCommercialise).sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { numeric: true }));
+}

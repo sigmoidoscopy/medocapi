@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recherche médicaments</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Recherche médicaments</h1>
+    <nav aria-label="Rubriques">
+      <a href="#recherche" id="tab-recherche">Recherche</a>
+      <a href="#rupture" id="tab-rupture">Rupture <span id="nb-ruptures"></span></a>
+    </nav>
+    <label for="q" id="q-label">Nom, substance active ou code CIP / CIS</label>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" autofocus>
+  </div>
+</header>
+<main class="wrap">
+  <p id="alerte" role="alert" hidden></p>
+  <div id="filtres-recherche"><label class="case"><input type="checkbox" id="commercialises" checked> Commercialisés uniquement</label></div>
+  <div id="filtres-rupture" role="group" aria-label="Statut de disponibilité" hidden></div>
+  <p id="resume" role="status">Chargement des données…</p>
+  <ul id="resultats"></ul>
+  <button id="plus" type="button" hidden>Afficher la suite</button>
+</main>
+<footer class="wrap">
+  <p id="fraicheur"></p>
+  <p>Sources : <a href="https://medicaments-api.giygas.dev/">API Médicaments FR</a> et <a href="https://base-donnees-publique.medicaments.gouv.fr/">Base de données publique des médicaments</a> (ANSM, HAS, UNCAM). Outil d'aide à la recherche, non officiel : en cas de doute, vérifiez sur le <a href="https://ansm.sante.fr/disponibilites-des-produits-de-sante/medicaments">site de l'ANSM</a>.</p>
+</footer>
+</body>
+</html>

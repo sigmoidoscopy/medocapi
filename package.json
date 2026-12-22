@@ -1,0 +1,10 @@
+{
+  "name": "medocapi",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data": "node scripts/build-data.mjs",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=22" }
+}
