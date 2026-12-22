@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lireParties } from '../scripts/ema.mjs';
-import { choisirParties, cockcroft, lireGrossesse, lireRein, passages, rubriquesRcp, unitesTexte } from '../site/rein.js';
+import { choisirParties, lireGrossesse, lireRein, passages, rubriquesRcp, unitesTexte } from '../site/rein.js';
+import { ckdEpi, cockcroft, lignesTexteVisees, lignesVisees, seuils, vise, viserExtraits } from '../site/clairance.js';
 
 const p = (texte) => ({ texte });
 const t = (texte, rang = 6) => ({ texte, titre: true, rang });
@@ -108,4 +109,55 @@ test('Cockcroft et Gault', () => {
   assert.equal(Math.round(cockcroft({ age: 80, poids: 60, creatinine: 100, femme: false })), 44);
   assert.equal(cockcroft({ age: 80, poids: 60, creatinine: 10, femme: true }), null); // mg/L saisi en µmol/L
   assert.equal(cockcroft({ age: NaN, poids: 60, creatinine: 100 }), null);
+});
+
+test('seuils de clairance ou de DFG, avec leurs bornes ; les doses et la créatinine sérique sont ignorées', () => {
+  const lus = (t, o) => seuils(t, o).map((s) => [s.min, s.max, s.minExclu, s.maxExclu, s.mesure]);
+  assert.deepEqual(lus('clairance de la créatinine de 15 à 29 mL/min'), [[15, 29, false, false, 'clcr']]);
+  assert.deepEqual(lus('DFG ≥ 45 et < 60 mL/min'), [[45, 60, false, true, 'dfg']]);
+  assert.deepEqual(lus('clairance inférieure ou égale à 30 ml/mn'), [[0, 30, false, false, 'clcr']]);
+  assert.deepEqual(lus('40 < Cl Cr < 80 ml/mn'), [[40, 80, true, true, 'clcr']]);
+  assert.deepEqual(lus('70-40', { cellule: true }), [[40, 70, false, false, 'clcr']]);
+  assert.deepEqual(lus('de 30 à 60 mg par jour, créatinine sérique ≥ 1,5 mg/dL'), []);
+});
+
+test('une phrase vise la clairance par son chiffre, sinon par le stade usuel', () => {
+  const v = (n) => ({ clcr: n, dfg: n });
+  assert.equal(vise('Insuffisance rénale sévère (clairance < 30 mL/min)', v(29)), true);
+  assert.equal(vise('Insuffisance rénale modérée ou sévère (clairance < 50 mL/min)', v(55)), false); // le chiffre l'emporte sur le mot
+  assert.equal(vise('En cas d\'insuffisance rénale sévère, réduire la dose.', v(29)), 'usuel');
+  assert.equal(vise('En cas d\'insuffisance rénale sévère, réduire la dose.', v(30)), false);
+  assert.equal(vise('Si le DFG est < 30 mL/min', { clcr: 25, dfg: 35 }), false); // chaque seuil est comparé à sa propre mesure
+});
+
+const ligne = (...cases) => cases.map((c) => ({ lignes: [c].flat() }));
+
+test('tableau : la ligne qui comprend la clairance, avec le titre de ses colonnes', () => {
+  const [l] = lignesVisees([ligne('Clairance (mL/min)', 'Dose'), ligne('30-59', '50 mg'), ligne('< 30', '25 mg')], { clcr: 29, dfg: 29 });
+  assert.deepEqual(l.cellules.map((c) => [c.titre, c.texte]), [['Clairance (mL/min)', '< 30'], ['Dose', '25 mg']]);
+  // Plusieurs tranches par case : même rang si le compte est le même, sinon doute signalé.
+  const [m] = lignesVisees([ligne('Clairance (mL/min)', 'Dose'), ligne(['≥ 30', '< 30'], ['50 mg', '25 mg'])], { clcr: 29, dfg: 29 });
+  assert.equal(m.cellules[1].texte, '25 mg');
+  assert.equal(lignesVisees([ligne('Clairance (mL/min)', 'Dose'), ligne(['≥ 30', '< 30'], ['selon le poids'])], { clcr: 29, dfg: 29 })[0].incertain, true);
+  assert.equal(lignesVisees([ligne('Créatinine (µmol/L)', 'Dose'), ligne('< 30', '25 mg')], { clcr: 29, dfg: 29 }), null);
+});
+
+test('tableau de PDF : seule la première colonne est lue', () => {
+  const brut = 'DFG mL/min      Dose maximale\n45-59           2 000 mg\n30-44           1 000 mg';
+  assert.deepEqual(lignesTexteVisees(brut, { clcr: 80, dfg: 40 }), [2]);
+  const deux = `Tableau 1 : adultes\n${brut}\n\nTableau 2 : patients pédiatriques\n${brut}`;
+  assert.deepEqual(lignesTexteVisees(deux, { clcr: 80, dfg: 40 }), [3]);
+  assert.equal(lignesTexteVisees('Poids      Dose\n30-44      10 mg', { clcr: 40, dfg: 40 }), null);
+});
+
+test('les passages pour l\'enfant ne sont pas proposés, un tableau non compris est signalé', () => {
+  const extraits = [{ contexte: null, unites: [{ texte: 'Chez l\'enfant dont la clairance est < 30 mL/min, donner 5 mg.' },
+    { texte: 'Clairance (mL/min) selon le poids : < 30', tableau: true, brut: 'Poids   Clairance (mL/min)\n50 kg   < 30' }] }];
+  assert.deepEqual(viserExtraits(extraits, { clcr: 20, dfg: 20 }), { trouves: [], nonLus: 1 });
+});
+
+test('DFG : CKD-EPI 2009 sans facteur ethnique', () => {
+  assert.equal(Math.round(ckdEpi({ age: 80, creatinine: 100, femme: true })), 46);
+  assert.equal(Math.round(ckdEpi({ age: 50, creatinine: 80, femme: false })), 99);
+  assert.equal(ckdEpi({ age: 80, creatinine: 10, femme: true }), null);
 });

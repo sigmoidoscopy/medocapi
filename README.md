@@ -24,9 +24,9 @@ les suivantes prennent les nouveautés et rafraîchissent les 1500 plus anciens,
 complet en cinq jours environ. Les symboles de la police Word « Symbol » (≥, ≤, µ…) sont
 convertis à l'affichage, voir `site/rcp.js`.
 
-## Ordonnance et interactions
+## Analyse d'ordonnance et interactions
 
-L'onglet « Ordonnance » compare les médicaments deux à deux avec le
+L'onglet « Analyse d'ordonnance » compare les médicaments deux à deux avec le
 [thésaurus des interactions de l'ANSM](https://ansm.sante.fr/documents/reference/thesaurus-des-interactions-medicamenteuses-1).
 La liste reste dans l'onglet du navigateur (`sessionStorage`) : rien n'est envoyé, et elle s'efface à sa fermeture.
 Un médicament dont une substance n'est pas dans le thésaurus est signalé.
@@ -57,9 +57,14 @@ compare les deux et affiche « À vérifier » en cas d'écart. Les écritures d
 
 L'onglet « Fonction rénale » reprend les médicaments de l'ordonnance et cite, pour chacun, les passages de son RCP qui parlent
 du rein : posologie (4.2), contre-indications (4.3) et mises en garde (4.4). Les textes et tableaux sont montrés tels quels ;
-le site ne calcule pas de dose et ne choisit pas de ligne à la place du lecteur. Une rubrique lue sans passage trouvé et une
+le site ne calcule pas de dose. Une rubrique lue sans passage trouvé et une
 rubrique non lue ont chacune leur message : aucune ne se lit comme « pas d'adaptation nécessaire ».
-La clairance (Cockcroft et Gault) est calculée dans le navigateur, sans être enregistrée. La logique est dans `site/rein.js`, l'affichage dans `site/vue-passages.js`.
+
+Une fois la clairance calculée (Cockcroft et Gault, et DFG par CKD-EPI 2009 pour les seuils exprimés en DFG), un encadré cite en
+premier les phrases et les lignes de tableau dont le seuil comprend cette valeur, et les surligne dans le texte. Les valeurs sont
+arrondies vers le bas. Sans seuil chiffré, « modérée », « sévère » et « terminale » suivent les repères usuels, et l'encadré le dit.
+Un seuil ou un tableau non compris est signalé « à lire ». Rien n'est enregistré ni envoyé.
+La sélection des passages est dans `site/rein.js`, la lecture des seuils dans `site/clairance.js`, l'affichage dans `site/vue-passages.js`.
 
 Les données de GPR (SiteGPR) ne sont pas utilisées : les [conditions de Vidal](https://www.vidal.fr/cgu) interdisent de les
 extraire ou de les réutiliser sans autorisation. Les RCP français sont sous licence ouverte
@@ -68,10 +73,13 @@ l'[EMA](https://www.ema.europa.eu/en/about-us/legal-notice) sont réutilisables 
 
 ## Grossesse et allaitement
 
-L'onglet « Grossesse » donne, pour chaque médicament de l'ordonnance, la rubrique 4.6 du RCP en entier et les passages des
+L'onglet « Grossesse » commence par un résumé : une étiquette pour la grossesse et une pour l'allaitement, tirées par des règles
+(`site/resume-grossesse.js`) des rubriques 4.3 et 4.6, avec les phrases qui les justifient. La phrase la plus stricte donne
+l'étiquette ; sans phrase reconnue, le site écrit « Pas de conclusion repérée ». Il donne ensuite, pour chaque médicament, la rubrique 4.6 du RCP en entier et les passages des
 rubriques 4.3 et 4.4 sur la grossesse, la contraception ou l'allaitement. Les fiches du CRAT ne sont ni copiées ni lues par le
 site : son `robots.txt` refuse la lecture automatique de la page des conditions, et aucune autorisation de réutilisation n'a été trouvée. Un bouton
-ouvre la recherche du CRAT (`https://www.lecrat.fr/?s=…`) sur le nom de chaque substance.
+ouvre la recherche du CRAT (`https://www.lecrat.fr/?s=…`) sur le nom de chaque substance. Pour une trentaine de substances courantes,
+un lien direct vers la fiche est tenu à la main dans `site/crat.js`.
 
 ## Lancer en local
 

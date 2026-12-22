@@ -306,7 +306,7 @@ function lignesOrdonnance(items) {
 /** Onglets « rein » et « grossesse » : une carte par médicament de l'ordonnance. */
 function vuePassages(sujet, sur) {
   const items = ordonnance.lire().map((cis) => index.parCis.get(cis)).filter(Boolean);
-  if (!items.length) return [el('p', {}, `Cherchez un médicament ci-dessus, puis ajoutez-le : ce que dit son RCP sur ${sur} s'affiche ici. La liste est la même que dans l'onglet Ordonnance.`)];
+  if (!items.length) return [el('p', {}, `Cherchez un médicament ci-dessus, puis ajoutez-le : ce que dit son RCP sur ${sur} s'affiche ici. La liste est la même que dans l'onglet Analyse d'ordonnance.`)];
   return [el('h2', {}, `${pluriel(items.length, 'médicament', 'médicaments')} de l'ordonnance`), lignesOrdonnance(items),
     ...items.map((item) => fichePassages(item, officiel, sujet))];
 }
@@ -459,7 +459,7 @@ async function chargerThesaurus() {
 }
 
 $('rein-avis').replaceChildren(avertissementRein());
-brancherClairance($('clairance'), $('clairance-resultat'));
+brancherClairance($('clairance'), $('clairance-resultat'), () => { if (state.onglet === 'rein') render(); });
 
 let delai;
 $('q').addEventListener('input', () => { clearTimeout(delai); delai = setTimeout(saisie, 120); });
