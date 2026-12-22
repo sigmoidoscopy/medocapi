@@ -11,7 +11,7 @@ const med = (cis, nom, substance, extra = {}) => compactMedicament({
 const dispo = parseDisponibilites([
   '60000001\t\t1\tRupture de stock\t01/12/2026\t16/12/2026\t\thttps://ansm.sante.fr/a',
   '60000002\t3400912345678\t2\tTension\t01/12/2026\t16/12/2026\t\tjavascript:alert(1)',
-  '69999999\t\t1\tRupture de stock\t01/12/2026\t16/12/2026\t\t',
+  '69999999\t\t1\tRupture de stock\t01/12/2026\t16/12/2026\t\thttps://ansm.sante.fr/x/medoc-perdu-10-mg',
   'ligne invalide',
 ].join('\r\n'));
 const index = buildIndex({
@@ -45,6 +45,7 @@ test('recherche par code CIP ou CIS', () => {
 });
 test('ruptures : statut 1 seulement, y compris les spécialités absentes de l\'API', () => {
   assert.deepEqual(avecStatut(index.items, 1).map((m) => m.cis), ['60000001', '69999999']);
+  assert.deepEqual(noms(search(index.items, 'perdu 10')), ['MEDOC']);
 });
 test('équivalents du même groupe générique', () => {
   assert.deepEqual(noms(equivalents(index, index.items[0])), ['CLAMOXYL']);

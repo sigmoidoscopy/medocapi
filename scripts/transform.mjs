@@ -40,7 +40,7 @@ export function compactMedicament(m) {
       libelle: text(p.libelle),
       etat: text(p.etatComercialisation),
       taux: text(p.tauxRemboursement),
-      prix: Number(p.prix) || 0,
+      prix: Number(p.prixPublic || p.prix) || 0,
     })),
   };
 }

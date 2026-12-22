@@ -70,7 +70,10 @@ function fiche(item) {
 }
 
 function carte(item) {
-  const sous = [item.substances.map(([nom]) => nom).join(', '), item.etat && !estCommercialise(item) ? item.etat : '']
+  const debut = state.onglet === 'rupture'
+    && item.dispos.filter((d) => d.statut === state.statut).map((d) => d.debut).filter(Boolean).sort()[0];
+  const sous = [item.substances.map(([nom]) => nom).join(', '), debut && `depuis le ${date(debut)}`,
+    item.inconnu && "fiche absente de l'API", item.etat && !estCommercialise(item) ? item.etat : '']
     .filter(Boolean).join(' · ');
   const details = el('details', {}, el('summary', {},
     el('span', { className: 'nom' }, item.nom),

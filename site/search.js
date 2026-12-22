@@ -28,11 +28,13 @@ export function buildIndex({ medicaments, disponibilites }) {
   }
   for (const d of disponibilites) {
     // Une spécialité signalée par l'ANSM mais absente de l'API doit rester visible.
+    // Son nom est alors tiré de l'adresse de la fiche ANSM.
     if (!parCis.has(d.cis)) {
+      const nom = d.lien.split('/').at(-1).replace(/-/g, ' ').trim().toUpperCase() || `Spécialité CIS ${d.cis}`;
       parCis.set(d.cis, {
-        cis: d.cis, nom: `Spécialité CIS ${d.cis} (nom absent de l'API)`, forme: '', voies: [], amm: '', etat: '',
+        cis: d.cis, nom, forme: '', voies: [], amm: '', etat: '',
         titulaire: '', surveillance: false, substances: [], conditions: [], groupes: [], presentations: [],
-        nomNorm: '', subNorm: '', codes: [d.cis, d.cip13].filter(Boolean), dispos: [], inconnu: true,
+        nomNorm: normalize(nom), subNorm: '', codes: [d.cis, d.cip13].filter(Boolean), dispos: [], inconnu: true,
       });
     }
     parCis.get(d.cis).dispos.push(d);
