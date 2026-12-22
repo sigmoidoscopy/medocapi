@@ -16,6 +16,7 @@
     <nav aria-label="Rubriques">
       <a href="#recherche" id="tab-recherche">Recherche</a>
       <a href="#rupture" id="tab-rupture">Rupture <span id="nb-ruptures"></span></a>
+      <a href="#ordonnance" id="tab-ordonnance">Ordonnance <span id="nb-ordonnance"></span></a>
     </nav>
     <label for="q" id="q-label">Nom, substance active ou code CIP / CIS</label>
     <input id="q" type="search" autocomplete="off" spellcheck="false" autofocus>
@@ -28,10 +29,11 @@
   <p id="resume" role="status">Chargement des données…</p>
   <ul id="resultats"></ul>
   <button id="plus" type="button" hidden>Afficher la suite</button>
+  <section id="ordonnance" aria-label="Ordonnance virtuelle" hidden></section>
 </main>
 <footer class="wrap">
   <p id="fraicheur"></p>
-  <p>Sources : <a href="https://medicaments-api.giygas.dev/">API Médicaments FR</a> et <a href="https://base-donnees-publique.medicaments.gouv.fr/">Base de données publique des médicaments</a> (ANSM, HAS, UNCAM). Outil d'aide à la recherche, non officiel : en cas de doute, vérifiez sur le <a href="https://ansm.sante.fr/disponibilites-des-produits-de-sante/medicaments">site de l'ANSM</a>.</p>
+  <p>Sources : <a href="https://medicaments-api.giygas.dev/">API Médicaments FR</a> et <a href="https://base-donnees-publique.medicaments.gouv.fr/">Base de données publique des médicaments</a> (ANSM, HAS, UNCAM). Interactions : <a href="https://ansm.sante.fr/documents/reference/thesaurus-des-interactions-medicamenteuses-1">thésaurus de l'ANSM</a>. <strong>Données partielles ; ce site n'est pas un logiciel certifié</strong> d'aide à la prescription ou à la dispensation. Outil non officiel : en cas de doute, vérifiez sur le <a href="https://ansm.sante.fr/disponibilites-des-produits-de-sante/medicaments">site de l'ANSM</a>.</p>
 </footer>
 </body>
 </html>

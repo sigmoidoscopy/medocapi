@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { lireEma } from '../scripts/ema.mjs';
+import { preparer } from '../site/interactions.js';
+import { citations, lireRcp, signature, termes } from '../site/interactions-rcp.js';
+
+const ref = preparer(JSON.parse(readFileSync(new URL('../site/interactions.json', import.meta.url))));
+const med = (...substances) => ({ substances: substances.map((s) => [s, '']) });
+const rcp = lireRcp([
+  { texte: '4.3. Contre-indications', titre: true },
+  { texte: 'Hypersensibilité à l\'oméprazole.' },
+  { texte: 'Association avec le millepertuis.' },
+  { texte: '4.4. Mises en garde', titre: true },
+  { texte: 'La digoxine n\'est pas dans la bonne rubrique.' },
+  { texte: '4.5. Interactions avec d\'autres médicaments', titre: true },
+  { texte: 'Associations déconseillées', titre: true },
+  { texte: '+ Méthotrexate', titre: true },
+  { texte: 'Risque de toxicité.' },
+  { texte: 'Surveiller.' },
+  { texte: '+ Anti-inflammatoires', titre: true },
+  { texte: 'Réduction de l\'effet antihypertenseur.' },
+  { texte: 'Associations à prendre en compte', titre: true },
+  { texte: 'Les IPP et les antagonistes du calcium peuvent interagir.' },
+  { texte: '4.6. Grossesse', titre: true },
+  { texte: 'Paracétamol possible.' },
+  { texte: '5.1. Propriétés', titre: true },
+  { texte: 'Classe pharmacothérapeutique : antiépileptiques, code ATC : N03AX14.' },
+]);
+const cite = (substance, atc) => citations(rcp, termes(ref, med(substance), atc));
+
+test('garde les rubriques 4.3 et 4.5 et le code ATC', () => {
+  assert.equal(rcp.atc, 'N03AX14');
+  assert.equal(rcp.contreIndications.length, 2);
+  assert.deepEqual(cite('DIGOXINE'), []);
+  assert.deepEqual(cite('PARACÉTAMOL'), []);
+});
+test('cite la substance avec son niveau, son titre et toute la conduite à tenir', () => {
+  assert.deepEqual(cite('MÉTHOTREXATE DISODIQUE'), [{ niveau: 'AD', titre: '+ Méthotrexate', texte: 'Risque de toxicité.\nSurveiller.', rubrique: '4.5', par: 'substance' }]);
+  assert.equal(cite('MILLEPERTUIS (EXTRAIT SEC DE)')[0].rubrique, '4.3');
+});
+test('à défaut, cite la classe donnée par le code ATC ; une hypersensibilité n\'est pas une association', () => {
+  const [c, ...reste] = cite('OMÉPRAZOLE', 'A02BC01');
+  assert.deepEqual([c.niveau, c.par, reste.length], ['PC', 'classe', 0]);
+  assert.deepEqual(cite('CARBONATE DE CALCIUM'), []);
+});
+test('sous un titre « + X », la classe citée dans le texte n\'est pas le partenaire', () => {
+  assert.deepEqual(cite('BISOPROLOL', 'C07AB07'), []);
+});
+test('le niveau ne déborde pas sur un titre qui sort de la liste des associations', () => {
+  const r = lireRcp([
+    { texte: '4.5. Interactions', titre: true, rang: 5 },
+    { texte: 'Associations contre-indiquées', titre: true, rang: 6 },
+    { texte: '+ Millepertuis', titre: true, rang: 6 }, { texte: 'Risque.' },
+    { texte: 'Études conduites avec d\'autres médicaments', titre: true, rang: 6 }, { texte: 'Aucune interaction avec la cétirizine.' },
+  ]);
+  const niveau = (s) => citations(r, termes(ref, med(s)))[0].niveau;
+  assert.equal(niveau('MILLEPERTUIS'), 'CI');
+  assert.equal(niveau('CÉTIRIZINE'), '');
+});
+test('un médicament homéopathique n\'est pas cherché', () => {
+  assert.equal(termes(ref, med('BELLADONNA POUR PRÉPARATIONS HOMÉOPATHIQUES')), null);
+});
+test('mêmes substances, quel que soit le sel', () => {
+  assert.equal(signature(ref, med('BÉSILATE D\'AMLODIPINE')), signature(ref, med('AMLODIPINE')));
+  assert.equal(signature(ref, med('CHLORHYDRATE DE MÉMANTINE')), signature(ref, med('MÉMANTINE')));
+  assert.notEqual(signature(ref, med('MÉMANTINE')), signature(ref, med('LÉVÉTIRACÉTAM')));
+});
+test('RCP européen : rubriques, intertitres, sauts de page', () => {
+  const blocs = lireEma(['4.3   Contre-indications', '', 'Hypersensibilité à la substance active.', '', '4.4   Mises en garde', 'x',
+    '4.5   Interactions avec d’autres médicaments et autres formes d’interactions', '', 'Méthotrexate',
+    'L’administration concomitante de ce médicament et de méthotrexate augmente la', 'concentration du', '', '                 12', '\f', 'méthotrexate dans le sang.', '',
+    '4.6   Fertilité', 'y', 'Classe : z, code ATC : A10BJ06'].join('\n'));
+  const lu = lireRcp(blocs);
+  assert.equal(lu.atc, 'A10BJ06');
+  assert.deepEqual(citations(lu, termes(ref, med('MÉTHOTREXATE')))[0], { niveau: '', titre: 'Méthotrexate', rubrique: '4.5', par: 'substance',
+    texte: 'L’administration concomitante de ce médicament et de méthotrexate augmente la concentration du méthotrexate dans le sang.' });
+  assert.equal(lireEma('rien'), null);
+});

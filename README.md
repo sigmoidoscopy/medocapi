@@ -24,6 +24,33 @@ les suivantes prennent les nouveautés et rafraîchissent les 1500 plus anciens,
 complet en cinq jours environ. Les symboles de la police Word « Symbol » (≥, ≤, µ…) sont
 convertis à l'affichage, voir `site/rcp.js`.
 
+## Ordonnance et interactions
+
+L'onglet « Ordonnance » compare les médicaments deux à deux avec le
+[thésaurus des interactions de l'ANSM](https://ansm.sante.fr/documents/reference/thesaurus-des-interactions-medicamenteuses-1).
+La liste reste dans l'onglet du navigateur (`sessionStorage`) : rien n'est envoyé, et elle s'efface à sa fermeture.
+Un médicament dont une substance n'est pas dans le thésaurus est signalé.
+
+Le site cherche aussi, dans les rubriques 4.3 et 4.5 du RCP de chaque médicament, les passages qui citent les autres :
+par le nom de la substance, sinon par la classe (code ATC, classes du thésaurus). Ces passages sont cités tels quels et
+séparés du thésaurus, car un texte libre peut aussi dire qu'il n'y a pas d'interaction. Ils suivent la mise à jour des RCP.
+Quand le RCP d'une spécialité n'est pas lisible, celui d'une spécialité de mêmes substances est utilisé, et nommé.
+
+`npm run ema` (avec `pdftotext`) lit les PDF des RCP européens et garde ces deux rubriques dans `site/rcp/ema/`,
+en rafraîchissant les 150 plus anciens à chaque exécution. La logique est dans `site/interactions-rcp.js`.
+
+Le thésaurus n'existe qu'en PDF. Ses données sont extraites une fois dans `site/interactions.json`,
+qui est versionné. Quand l'ANSM publie une nouvelle version, télécharger les trois PDF puis lancer
+(avec `pdftotext`, du paquet poppler-utils) :
+
+```sh
+node scripts/extraire-thesaurus.mjs thesaurus.pdf index-substances.pdf index-classes.pdf "septembre 2023"
+```
+
+Chaque interaction figure deux fois dans le document, une fois sous chaque partenaire : le script
+compare les deux et affiche « À vérifier » en cas d'écart. Les écritures de substances propres à la BDPM
+(« acétylsalicylate », « valproate »…) sont dans `site/interactions.js`.
+
 ## Lancer en local
 
 Avec Node.js 22 ou plus :
@@ -31,6 +58,7 @@ Avec Node.js 22 ou plus :
 ```sh
 npm run data
 RCP_MAX=50 npm run rcp   # quelques RCP suffisent pour un essai
+npm run ema
 npx serve site
 ```
 
@@ -48,4 +76,4 @@ mises à jour s'arrêtent malgré tout : **Actions > Publier le site > Enable wo
 
 ## Avertissement
 
-Outil d'aide à la recherche, non officiel. Il ne remplace ni la fiche officielle ni le site de l'ANSM.
+Outil d'aide à la recherche, non officiel, et non certifié comme logiciel d'aide à la prescription. Il ne remplace ni la fiche officielle ni le site de l'ANSM.

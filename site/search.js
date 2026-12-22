@@ -39,7 +39,7 @@ export function buildIndex({ medicaments, disponibilites }) {
     }
     parCis.get(d.cis).dispos.push(d);
   }
-  return { items: [...parCis.values()], parGroupe };
+  return { items: [...parCis.values()], parCis, parGroupe };
 }
 
 function score(item, query, tokens) {
