@@ -30,6 +30,8 @@ L'onglet « Ordonnance » compare les médicaments deux à deux avec le
 [thésaurus des interactions de l'ANSM](https://ansm.sante.fr/documents/reference/thesaurus-des-interactions-medicamenteuses-1).
 La liste reste dans l'onglet du navigateur (`sessionStorage`) : rien n'est envoyé, et elle s'efface à sa fermeture.
 Un médicament dont une substance n'est pas dans le thésaurus est signalé.
+Chaque niveau du thésaurus a sa couleur : contre-indication absolue en rouge, association déconseillée en orange,
+précaution d'emploi en bleu, à prendre en compte en jaune. Si le niveau dépend du cas, la carte prend le plus grave.
 
 Le site cherche aussi, dans les rubriques 4.3 et 4.5 du RCP de chaque médicament, les passages qui citent les autres :
 par le nom de la substance, sinon par la classe (code ATC, classes du thésaurus). Ces passages sont cités tels quels et

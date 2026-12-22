@@ -52,8 +52,12 @@ button:disabled{color:var(--mute);cursor:default}
 .avis ul{margin:4px 0 0;padding-left:20px}
 .interaction{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:10px 0}
 .interaction p{margin:4px 0;white-space:pre-line}
-.niveau{font-weight:700}
-.ci .niveau{color:var(--rupture)}.ad .niveau{color:var(--tension)}.pe .niveau{color:var(--link)}.pc .niveau{color:var(--arret)}
+.ci{--fond:#c4161c;--texte:#fff}.ad{--fond:#f58a1f;--texte:#1d1200}.pe{--fond:#1f62c4;--texte:#fff}.pc{--fond:#ffd91a;--texte:#1d1a00}
+.interaction:is(.ci,.ad,.pe,.pc){border-left:8px solid var(--fond)}
+.pastille{display:inline-block;background:var(--fond);color:var(--texte);font-weight:700;border-radius:6px;padding:2px 10px;margin-block:2px}
+.legende{list-style:none;display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 12px;padding:0;font-size:15px;font-weight:700}
+.legende .aucune{color:var(--mute);font-weight:400}
+.legende .aucune .pastille{font-weight:600}
 .fiche{padding:0 0 18px}
 .fiche h3{font-size:16px;margin:14px 0 4px}
 .fiche ul{margin:0;padding-left:20px}
