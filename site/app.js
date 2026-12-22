@@ -115,11 +115,17 @@ function fiche(item) {
 }
 
 // L'ordonnance vit dans l'onglet du navigateur : rien n'est envoyé, et tout s'efface à sa fermeture.
+// Certains cadres (aperçus, navigateurs verrouillés) refusent sessionStorage : la liste reste alors en mémoire.
+let enMemoire = [];
 const ordonnance = {
   lire() {
-    try { return JSON.parse(sessionStorage.getItem('ordonnance')) ?? []; } catch { return []; }
+    try { return JSON.parse(sessionStorage.getItem('ordonnance')) ?? enMemoire; } catch { return enMemoire; }
   },
-  ecrire(liste) { sessionStorage.setItem('ordonnance', JSON.stringify(liste)); compterOrdonnance(); },
+  ecrire(liste) {
+    enMemoire = liste;
+    try { sessionStorage.setItem('ordonnance', JSON.stringify(liste)); } catch { /* reste en mémoire */ }
+    compterOrdonnance();
+  },
 };
 const compterOrdonnance = () => {
   const n = ordonnance.lire().length;
@@ -390,8 +396,8 @@ function render() {
   $('plus').hidden = trouves.length <= state.limite;
 }
 
-function lireAdresse() {
-  const [onglet, q = ''] = location.hash.slice(1).split('/');
+function lireAdresse(adresse = location.hash) {
+  const [onglet, q = ''] = adresse.slice(1).split('/');
   state.onglet = ['rupture', 'ordonnance'].includes(onglet) ? onglet : 'recherche';
   state.limite = PAGE;
   try { $('q').value = decodeURIComponent(q); } catch { $('q').value = ''; }
@@ -401,7 +407,9 @@ function lireAdresse() {
 function saisie() {
   state.limite = PAGE;
   const q = $('q').value.trim();
-  history.replaceState(null, '', `#${state.onglet}${q ? `/${encodeURIComponent(q)}` : ''}`);
+  try {
+    history.replaceState(null, '', `#${state.onglet}${q ? `/${encodeURIComponent(q)}` : ''}`);
+  } catch { /* adresse non modifiable dans certains cadres */ }
   render();
 }
 
@@ -422,7 +430,15 @@ let delai;
 $('q').addEventListener('input', () => { clearTimeout(delai); delai = setTimeout(saisie, 120); });
 $('commercialises').addEventListener('change', saisie);
 $('plus').addEventListener('click', () => { state.limite += PAGE; render(); });
-window.addEventListener('hashchange', lireAdresse);
+window.addEventListener('hashchange', () => lireAdresse());
+for (const t of ['recherche', 'rupture', 'ordonnance']) {
+  $(`tab-${t}`).addEventListener('click', (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return; // ouverture dans un nouvel onglet
+    e.preventDefault(); // dans un aperçu intégré, suivre le lien quitterait la page
+    try { history.pushState(null, '', `#${t}`); } catch { /* adresse non modifiable */ }
+    lireAdresse(`#${t}`);
+  });
+}
 lireAdresse();
 
 try {
