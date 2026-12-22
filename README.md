@@ -1,4 +1,4 @@
-# Recherche médicaments
+# Medocapi, recherche de médicaments
 
 Site web pour chercher un médicament (nom, substance active, code CIP ou CIS) et consulter
 les spécialités en rupture, en tension, arrêtées ou remises à disposition.

@@ -6,10 +6,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Seg
 a{color:var(--link)}
 :focus-visible{outline:3px solid #ffbf47;outline-offset:2px}
 header{background:var(--head);color:#fff;padding-block:20px 28px}
-h1{display:flex;align-items:center;gap:14px;font-size:28px;line-height:1.1;margin:0 0 14px}
-h1 img{width:64px;height:64px;border-radius:10px;image-rendering:pixelated}
-nav{display:flex;gap:8px;margin-bottom:18px}
-nav a{color:#fff;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:8px}
+.marque{display:flex;align-items:center;gap:16px;margin-bottom:16px}
+.marque p{margin:2px 0 0;font-size:18px}
+h1{font-size:36px;line-height:1.05;margin:0}
+.marque img{width:72px;height:72px;border-radius:10px;image-rendering:pixelated}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+nav a{white-space:nowrap;color:#fff;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:8px}
+@media(max-width:560px){nav{gap:4px}nav a{padding:10px 12px}}
 nav a:hover{background:#ffffff1f}
 nav a[aria-current]{background:#fff;color:var(--head)}
 #q-label{display:block;margin-bottom:6px}
