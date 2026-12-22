@@ -1,6 +1,7 @@
 import { blocs, charger, chargerEma, convertir } from './rcp.js';
 import { citations, lireRcp, signature, termes } from './interactions-rcp.js';
 import { NIVEAUX, preparer, verifier, voieLocale } from './interactions.js';
+import { avertissementRein, brancherClairance, ficheRein } from './vue-rein.js';
 import { STATUTS, avecStatut, buildIndex, equivalents, estCommercialise, search } from './search.js';
 
 const PAGE = 50;
@@ -276,6 +277,28 @@ const avertissement = () => el('div', { className: 'avis avertissement' }, el('s
   el('p', {}, 'Cet outil n\'est pas un logiciel d\'aide à la prescription certifié. Des interactions peuvent manquer : '
     + 'l\'absence de résultat ne veut pas dire absence de risque. La décision revient au professionnel de santé.'));
 
+/** Liste de l'ordonnance, avec un bouton pour retirer chaque médicament. */
+function lignesOrdonnance(items) {
+  return el('ul', { className: 'lignes' }, ...items.map((item) => {
+    const b = el('button', { type: 'button' }, 'Retirer');
+    b.setAttribute('aria-label', `Retirer ${item.nom}`);
+    b.addEventListener('click', () => {
+      ordonnance.ecrire(ordonnance.lire().filter((c) => c !== item.cis));
+      render();
+      $('q').focus();
+    });
+    return el('li', {}, el('span', { className: 'nom' }, item.nom),
+      el('span', { className: 'badges' }, ...badges(item)), b);
+  }));
+}
+
+function vueRein() {
+  const items = ordonnance.lire().map((cis) => index.parCis.get(cis)).filter(Boolean);
+  if (!items.length) return [el('p', {}, 'Cherchez un médicament ci-dessus, puis ajoutez-le : les passages de son RCP sur la fonction rénale s\'affichent ici. La liste est la même que dans l\'onglet Ordonnance.')];
+  return [el('h2', {}, `${pluriel(items.length, 'médicament', 'médicaments')} de l'ordonnance`), lignesOrdonnance(items),
+    ...items.map((item) => ficheRein(item, officiel))];
+}
+
 function vueOrdonnance() {
   const items = ordonnance.lire().map((cis) => index.parCis.get(cis)).filter(Boolean);
   if (!items.length) {
@@ -284,17 +307,7 @@ function vueOrdonnance() {
   const vider = el('button', { type: 'button' }, 'Tout effacer');
   vider.addEventListener('click', () => { ordonnance.ecrire([]); render(); $('q').focus(); });
   const vue = [avertissement(), el('h2', {}, pluriel(items.length, 'médicament', 'médicaments')),
-    el('ul', { className: 'lignes' }, ...items.map((item) => {
-      const b = el('button', { type: 'button' }, 'Retirer');
-      b.setAttribute('aria-label', `Retirer ${item.nom}`);
-      b.addEventListener('click', () => {
-        ordonnance.ecrire(ordonnance.lire().filter((c) => c !== item.cis));
-        render();
-        $('q').focus();
-      });
-      return el('li', {}, el('span', { className: 'nom' }, item.nom),
-        el('span', { className: 'badges' }, ...badges(item)), b);
-    })), vider];
+    lignesOrdonnance(items), vider];
 
   if (!thesaurus) {
     vue.push(el('p', { className: 'avis' }, thesaurus === null
@@ -364,14 +377,16 @@ function carte(item) {
 function render() {
   const q = $('q').value.trim();
   const rupture = state.onglet === 'rupture';
-  for (const t of ['recherche', 'rupture', 'ordonnance']) {
+  for (const t of ['recherche', 'rupture', 'ordonnance', 'rein']) {
     if (t === state.onglet) $(`tab-${t}`).setAttribute('aria-current', 'page');
     else $(`tab-${t}`).removeAttribute('aria-current');
   }
-  const prescrire = state.onglet === 'ordonnance';
+  const rein = state.onglet === 'rein';
+  const prescrire = rein || state.onglet === 'ordonnance';
   $('filtres-rupture').hidden = !rupture;
   $('filtres-recherche').hidden = rupture || prescrire;
-  $('ordonnance').hidden = !prescrire;
+  $('ordonnance').hidden = !prescrire || rein;
+  $('rein').hidden = !rein;
   $('q-label').textContent = prescrire ? 'Ajouter un médicament : nom, substance active ou code' : rupture ? 'Filtrer la liste par nom, substance active ou code' : 'Nom, substance active ou code CIP / CIS';
   if (!index) return;
 
@@ -392,13 +407,14 @@ function render() {
   }
   $('resume').textContent = resume;
   $('resultats').replaceChildren(...trouves.slice(0, state.limite).map(prescrire ? suggestion : carte));
-  if (prescrire) $('ordonnance').replaceChildren(...vueOrdonnance());
+  if (rein) $('rein-liste').replaceChildren(...vueRein());
+  else if (prescrire) $('ordonnance').replaceChildren(...vueOrdonnance());
   $('plus').hidden = trouves.length <= state.limite;
 }
 
 function lireAdresse(adresse = location.hash) {
   const [onglet, q = ''] = adresse.slice(1).split('/');
-  state.onglet = ['rupture', 'ordonnance'].includes(onglet) ? onglet : 'recherche';
+  state.onglet = ['rupture', 'ordonnance', 'rein'].includes(onglet) ? onglet : 'recherche';
   state.limite = PAGE;
   try { $('q').value = decodeURIComponent(q); } catch { $('q').value = ''; }
   render();
@@ -426,12 +442,15 @@ async function chargerThesaurus() {
   if (state.onglet === 'ordonnance') render();
 }
 
+$('rein-avis').replaceChildren(avertissementRein());
+brancherClairance($('clairance'), $('clairance-resultat'));
+
 let delai;
 $('q').addEventListener('input', () => { clearTimeout(delai); delai = setTimeout(saisie, 120); });
 $('commercialises').addEventListener('change', saisie);
 $('plus').addEventListener('click', () => { state.limite += PAGE; render(); });
 window.addEventListener('hashchange', () => lireAdresse());
-for (const t of ['recherche', 'rupture', 'ordonnance']) {
+for (const t of ['recherche', 'rupture', 'ordonnance', 'rein']) {
   $(`tab-${t}`).addEventListener('click', (e) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return; // ouverture dans un nouvel onglet
     e.preventDefault(); // dans un aperçu intégré, suivre le lien quitterait la page

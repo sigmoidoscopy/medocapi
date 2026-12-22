@@ -36,7 +36,7 @@ par le nom de la substance, sinon par la classe (code ATC, classes du thésaurus
 séparés du thésaurus, car un texte libre peut aussi dire qu'il n'y a pas d'interaction. Ils suivent la mise à jour des RCP.
 Quand le RCP d'une spécialité n'est pas lisible, celui d'une spécialité de mêmes substances est utilisé, et nommé.
 
-`npm run ema` (avec `pdftotext`) lit les PDF des RCP européens et garde ces deux rubriques dans `site/rcp/ema/`,
+`npm run ema` (avec `pdftotext`) lit les PDF des RCP européens et garde les rubriques 4.2 à 4.5 dans `site/rcp/ema/`,
 en rafraîchissant les 150 plus anciens à chaque exécution. La logique est dans `site/interactions-rcp.js`.
 
 Le thésaurus n'existe qu'en PDF. Ses données sont extraites une fois dans `site/interactions.json`,
@@ -50,6 +50,19 @@ node scripts/extraire-thesaurus.mjs thesaurus.pdf index-substances.pdf index-cla
 Chaque interaction figure deux fois dans le document, une fois sous chaque partenaire : le script
 compare les deux et affiche « À vérifier » en cas d'écart. Les écritures de substances propres à la BDPM
 (« acétylsalicylate », « valproate »…) sont dans `site/interactions.js`.
+
+## Fonction rénale
+
+L'onglet « Fonction rénale » reprend les médicaments de l'ordonnance et cite, pour chacun, les passages de son RCP qui parlent
+du rein : posologie (4.2), contre-indications (4.3) et mises en garde (4.4). Les textes et tableaux sont montrés tels quels ;
+le site ne calcule pas de dose et ne choisit pas de ligne à la place du lecteur. Une rubrique lue sans passage trouvé et une
+rubrique non lue ont chacune leur message : aucune ne se lit comme « pas d'adaptation nécessaire ».
+La clairance (Cockcroft et Gault) est calculée dans le navigateur, sans être enregistrée. La logique est dans `site/rein.js`.
+
+Les données de GPR (SiteGPR) ne sont pas utilisées : les [conditions de Vidal](https://www.vidal.fr/cgu) interdisent de les
+extraire ou de les réutiliser sans autorisation. Les RCP français sont sous licence ouverte
+([BDPM](https://base-donnees-publique.medicaments.gouv.fr/telechargement)), et les documents de
+l'[EMA](https://www.ema.europa.eu/en/about-us/legal-notice) sont réutilisables en citant la source.
 
 ## Lancer en local
 
