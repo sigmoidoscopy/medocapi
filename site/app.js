@@ -156,11 +156,21 @@ function suggestion(item) {
     el('span', { className: 'sous' }, item.substances.map(([nom]) => nom).join(', '))), b);
 }
 
+const pastille = (n, texte = NIVEAUX[n].long) => el('span', { className: `pastille ${NIVEAUX[n].classe}` }, texte);
+
+/** Les quatre niveaux, du plus grave au moins grave, avec le nombre d'interactions de l'ordonnance. */
+function legende(interactions) {
+  return el('ul', { className: 'legende' }, ...Object.keys(NIVEAUX).map((n) => {
+    const nombre = interactions.filter((i) => i.niveaux[0] === n).length;
+    return el('li', { className: nombre ? '' : 'aucune' }, pastille(n), ` ${nombre}`);
+  }));
+}
+
 function carteInteraction(i) {
   const locales = [i.x, i.y].filter(voieLocale).map((m) => `${m.nom} (voie ${voieLocale(m)})`);
   return el('li', { className: `interaction ${NIVEAUX[i.niveaux[0]].classe}` },
-    el('p', { className: 'niveau' }, i.niveaux.map((n) => NIVEAUX[n].long).join(' ou ')
-      + (i.niveaux.length > 1 ? ', selon le cas' : '')),
+    el('p', { className: 'niveau' }, ...i.niveaux.flatMap((n, k) => (k ? [' ou ', pastille(n)] : [pastille(n)])),
+      i.niveaux.length > 1 ? ', selon le cas' : ''),
     el('p', { className: 'nom' }, `${i.x.nom} + ${i.y.nom}`),
     el('p', { className: 'sous' }, `Thésaurus : ${i.a} + ${i.b}`),
     i.risque ? el('p', {}, i.risque) : null,
@@ -237,7 +247,7 @@ const MAX_PASSAGES = 4;
 function passage({ lu, sur, rubrique, niveau, titre, texte, par }) {
   return el('div', { className: 'passage' },
     el('p', { className: 'sous' }, `RCP de ${lu.item.nom}, rubrique ${rubrique}`,
-      niveau ? ', sous « ' : '', niveau ? el('strong', {}, NIVEAUX[niveau].long) : null, niveau ? ' »' : '',
+      niveau ? ', classé sous ' : '', niveau ? pastille(niveau, NIVEAUX[niveau].rcp) : null,
       par === 'classe' ? ` : cite une classe ou une propriété de ${sur.nom.split(/[ ,]/)[0]}` : ''),
     titre ? el('p', { className: 'gras' }, titre) : null,
     el('p', {}, texte));
@@ -318,6 +328,7 @@ function vueOrdonnance() {
     vue.push(el('h2', {}, interactions.length
       ? pluriel(interactions.length, 'interaction trouvée', 'interactions trouvées')
       : 'Aucune interaction trouvée dans le thésaurus'),
+    interactions.length ? legende(interactions) : '',
     el('ul', { className: 'interactions' }, ...interactions.map(carteInteraction)));
   }
   if (items.length > 1) {

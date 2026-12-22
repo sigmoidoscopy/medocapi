@@ -4,7 +4,8 @@ import { normalize } from './search.js';
 
 // Du plus grave au moins grave ; les codes sont ceux du thésaurus.
 export const NIVEAUX = {
-  CI: { long: 'Contre-indication', classe: 'ci' },
+  // Le thésaurus ne connaît qu'une contre-indication, qu'il définit comme absolue ; un RCP peut nuancer la sienne.
+  CI: { long: 'Contre-indication absolue', rcp: 'Contre-indication', classe: 'ci' },
   AD: { long: 'Association déconseillée', classe: 'ad' },
   PE: { long: "Précaution d'emploi", classe: 'pe' },
   PC: { long: 'À prendre en compte', classe: 'pc' },
