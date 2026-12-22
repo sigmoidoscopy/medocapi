@@ -152,6 +152,7 @@ test('tableau de PDF : seule la première colonne est lue', () => {
 
 test('les passages pour l\'enfant ne sont pas proposés, un tableau non compris est signalé', () => {
   const extraits = [{ contexte: null, unites: [{ texte: 'Chez l\'enfant dont la clairance est < 30 mL/min, donner 5 mg.' },
+    { texte: 'Chez l\'adulte, la dose dépend du poids.' },
     { texte: 'Clairance (mL/min) selon le poids : < 30', tableau: true, brut: 'Poids   Clairance (mL/min)\n50 kg   < 30' }] }];
   assert.deepEqual(viserExtraits(extraits, { clcr: 20, dfg: 20 }), { trouves: [], nonLus: 1 });
 });
