@@ -1,5 +1,5 @@
-// Lit les RCP européens (PDF de l'EMA) signalés par fetch-rcp.mjs et garde leurs rubriques 4.2 à 4.5
-// dans site/rcp/ema/<nom du PDF>.gz, pour les interactions et la fonction rénale. Demande pdftotext (poppler-utils).
+// Lit les RCP européens (PDF de l'EMA) signalés par fetch-rcp.mjs et garde leurs rubriques 4.2 à 4.6
+// dans site/rcp/ema/<nom du PDF>.gz, pour les interactions, la fonction rénale et la grossesse. Demande pdftotext (poppler-utils).
 // Même principe que fetch-rcp.mjs : d'abord les manquants, puis les plus anciens ; un échec garde la version précédente.
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -32,14 +32,15 @@ for (const nom of Object.keys(index)) {
   await rm(new URL(`${nom}.gz`, OUT), { force: true });
   delete index[nom];
 }
-// Les fichiers d'avant l'onglet « Fonction rénale » n'ont pas de parties : ils sont relus en priorité, et servent en attendant.
-const sansParties = new Set();
+// Les fichiers lus par une version précédente n'ont pas toutes les rubriques : ils sont relus en priorité, et servent en attendant.
+const incomplets = new Map(); // nom -> 1 si le fichier a déjà une partie des rubriques, 0 sinon
 for (const nom of Object.keys(index)) {
   const lu = await readFile(new URL(`${nom}.gz`, OUT)).then((o) => JSON.parse(gunzipSync(o)), () => ({}));
-  if (!lu.parties) sansParties.add(nom);
+  if (!lu.parties?.every((p) => '4.6' in p.rubriques)) incomplets.set(nom, lu.parties ? 1 : 0);
 }
-const manquants = [...voulus.keys()].filter((n) => !index[n] || sansParties.has(n));
-const anciens = Object.keys(index).filter((n) => !sansParties.has(n)).sort((a, b) => index[a].localeCompare(index[b])).slice(0, REFRESH);
+const manquants = [...voulus.keys()].filter((n) => !index[n] || incomplets.has(n))
+  .sort((a, b) => (incomplets.get(a) ?? 0) - (incomplets.get(b) ?? 0)); // les moins complets d'abord
+const anciens = Object.keys(index).filter((n) => !incomplets.has(n)).sort((a, b) => index[a].localeCompare(index[b])).slice(0, REFRESH);
 const queue = [...manquants, ...anciens];
 let ok = 0;
 let echecs = 0;

@@ -56,6 +56,9 @@ const BANALS = new Set(['sodium chlorure', 'chlorure de sodium', 'glucose', 'eau
 // « Antagonistes du calcium » ne parle pas du calcium.
 const PRECISIONS = { calcium: '(?<!(?:antagonistes?|canaux|inhibiteurs?|bloqueurs?) (?:du |de |des )?)calcium' };
 
+/** Nom d'une substance sans son sel : « CHLORHYDRATE DE METFORMINE » donne « metformine ». */
+export const sansSel = (nom) => cle(nom).split(' ').filter((m) => !SELS.has(m) && !/^\d+$/.test(m)).join(' ');
+
 function noms(ref, item) {
   const out = new Set();
   for (const s of analyser(ref, item).connues) {
