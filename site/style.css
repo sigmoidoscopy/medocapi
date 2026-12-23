@@ -59,6 +59,7 @@ button:disabled{color:var(--mute);cursor:default}
 .interaction:is(.ci,.ad,.pe,.pc){border-left:8px solid var(--fond)}
 .pastille{display:inline-block;background:var(--fond);color:var(--texte);font-weight:700;border-radius:6px;padding:2px 10px;margin-block:2px}
 .legende{list-style:none;display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 12px;padding:0;font-size:15px;font-weight:700}
+.etrangere{background:none;color:inherit;border:2px solid var(--mute)}
 .legende .aucune{color:var(--mute);font-weight:400}
 .legende .aucune .pastille{font-weight:600}
 .fiche{padding:0 0 18px}

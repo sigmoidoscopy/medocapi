@@ -1,6 +1,7 @@
 import { blocs, charger, chargerEma, convertir } from './rcp.js';
 import { memeClasse, trios } from './associations.js';
 import { citations, lireRcp, niveauRcp, signature, termes } from './interactions-rcp.js';
+import { AVIS, PREUVES, complementDanois, preparerDanemark } from './danemark.js';
 import { NIVEAUX, preparer, substanceCommune, verifier, voieLocale } from './interactions.js';
 import { avertissementGrossesse, avertissementRein, brancherClairance, fichePassages } from './vue-passages.js';
 import { STATUTS, avecStatut, buildIndex, equivalents, estCommercialise, search } from './search.js';
@@ -12,6 +13,8 @@ const state = { onglet: 'recherche', statut: 1, limite: PAGE };
 let index;
 let thesaurus; // null si son chargement a échoué
 let infosThesaurus;
+let danemark; // base danoise ; null si son chargement a échoué
+let infosDanemark;
 
 /** Crée un élément ; les données ne passent que par du texte, jamais par du HTML. */
 function el(tag, props = {}, ...children) {
@@ -334,6 +337,35 @@ function vuePassages(sujet, sur) {
     ...items.map((item) => fichePassages(item, officiel, sujet))];
 }
 
+/** Carte de la base danoise : sans nos couleurs, car ses avis ne sont pas les niveaux français. */
+function carteDanoise(i) {
+  const locales = [i.x, i.y].filter(voieLocale).map((m) => `${m.nom} (voie ${voieLocale(m)})`);
+  return el('li', { className: 'interaction' },
+    el('p', {}, el('span', { className: 'pastille etrangere' }, `Avis danois : ${AVIS[i.avis].toLowerCase()}`)),
+    el('p', { className: 'nom' }, `${i.x.nom} + ${i.y.nom}`),
+    el('p', { className: 'sous' }, `Base danoise : ${i.a} + ${i.b}, ${PREUVES[i.preuves]}, fiche du ${date(i.date)}`),
+    el('p', {}, i.effet),
+    i.conduite ? el('p', {}, el('strong', {}, 'Conduite proposée au Danemark : '), i.conduite) : null,
+    i.note ? el('p', { className: 'sous' }, `Note de traduction : ${i.note}`) : null,
+    locales.length ? el('p', { className: 'sous' }, `Voie locale : ${locales.join(', ')}. Le passage dans le sang est à apprécier.`) : null,
+    el('details', {}, el('summary', {}, 'Texte danois d\'origine'),
+      el('p', { lang: 'da' }, i.danois.texte), i.danois.conduite ? el('p', { lang: 'da' }, i.danois.conduite) : null));
+}
+
+function blocDanois(items, connue) {
+  if (!danemark) {
+    return danemark === null
+      ? [el('p', { className: 'note' }, 'Le complément étranger (base danoise) n\'a pas pu être chargé.')] : [];
+  }
+  const trouvees = complementDanois(thesaurus, danemark, items, connue);
+  if (!trouvees.length) return [];
+  return [el('h2', {}, 'Source étrangère : Danemark'),
+    el('p', { className: 'note' }, 'Ces associations n\'ont été trouvées ni dans le thésaurus ni dans les RCP lus. L\'avis vient de la base de l\'agence danoise '
+      + 'des médicaments (Lægemiddelstyrelsen) : il n\'a pas de valeur officielle en France, et les pratiques peuvent différer. Textes traduits du danois par une IA (Claude). ',
+    el('a', { href: infosDanemark.page, target: '_blank', rel: 'noopener' }, 'Interaktionsdatabasen'), `, extrait du ${date(infosDanemark.extrait)}.`),
+    el('ul', { className: 'interactions' }, ...trouvees.map(carteDanoise))];
+}
+
 function vueOrdonnance() {
   const items = ordonnance.lire().map((cis) => index.parCis.get(cis)).filter(Boolean);
   if (!items.length) {
@@ -399,6 +431,8 @@ function vueOrdonnance() {
         vue.push(el('h2', {}, 'Compléments des RCP aux interactions du thésaurus'),
           el('ul', { className: 'interactions' }, ...autres.map((p) => passagesPaire(p, true))));
       }
+      const parmi = (liste, x, y) => liste.some((p) => p.x === x && p.y === y);
+      vue.push(...blocDanois(items, (x, y) => parmi(interactions, x, y) || parmi(paires, x, y) || !!substanceCommune(thesaurus, x, y)));
     }
   }
   vue.push(el('p', { className: 'note' },
@@ -496,6 +530,20 @@ async function chargerThesaurus() {
   if (state.onglet === 'ordonnance') render();
 }
 
+/** Complément facultatif : sans lui, le reste de l'analyse fonctionne. */
+async function chargerDanemark() {
+  try {
+    const res = await fetch('danemark.json', { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    infosDanemark = await res.json();
+    danemark = preparerDanemark(infosDanemark);
+  } catch (err) {
+    console.error(err);
+    danemark = null;
+  }
+  if (state.onglet === 'ordonnance') render();
+}
+
 $('rein-avis').replaceChildren(avertissementRein());
 brancherClairance($('clairance'), $('clairance-resultat'), () => { if (state.onglet === 'rein') render(); });
 
@@ -536,6 +584,7 @@ try {
   render();
   compterOrdonnance();
   chargerThesaurus();
+  chargerDanemark();
 } catch (err) {
   console.error(err);
   $('resume').textContent = '';
