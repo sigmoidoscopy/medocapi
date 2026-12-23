@@ -1,4 +1,4 @@
-// Onglets « Fonction rénale » et « Grossesse » : ce que dit le RCP de chaque médicament, et calcul de la clairance.
+// Onglets « Fonction rénale » et « Grossesse et allaitement » : ce que dit le RCP de chaque médicament, et calcul de la clairance.
 import { charger, chargerEma, convertir, traduire } from './rcp.js';
 import { FICHES_CRAT } from './crat.js';
 import { cle } from './interactions.js';

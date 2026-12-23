@@ -1,5 +1,5 @@
 // Cherche dans le RCP d'un médicament (rubriques 4.3 et 4.5) ce qui concerne un autre médicament.
-// Le texte est cité tel quel, sans interpréter s'il décrit un risque ou une absence d'interaction.
+// Le texte est cité tel quel. Un niveau n'est donné que s'il est écrit en toutes lettres, dans un titre ou dans une phrase.
 import { analyser, cle, reconnaitre, SELS, sansSel } from './interactions.js';
 
 export { sansSel };
@@ -49,8 +49,8 @@ const PAR_CLASSE = [
 // Présents partout dans les RCP (excipients, solutés, électrolytes) : leur nom seul ne dit rien.
 const BANALS = new Set(['sodium chlorure', 'chlorure de sodium', 'glucose', 'eau', 'oxygene', 'azote', 'lysine', 'glycine', 'ethanol', 'alcool', 'glycerol', 'sorbitol', 'or', 'phosphore', 'mannitol']);
 
-// « Antagonistes du calcium » ne parle pas du calcium.
-const PRECISIONS = { calcium: '(?<!(?:antagonistes?|canaux|inhibiteurs?|bloqueurs?) (?:du |de |des )?)calcium' };
+// « Antagonistes du calcium » ne parle pas du calcium, ni « sacubitril/valsartan » du valsartan seul.
+const PRECISIONS = { valsartan: '(?<!sacubitril )valsartan', calcium: '(?<!(?:antagonistes?|canaux|inhibiteurs?|bloqueurs?) (?:du |de |des )?)calcium' };
 
 function noms(ref, item) {
   const out = new Set();
@@ -158,8 +158,49 @@ function extraits(blocs, motif, { ignorer, parTitre } = {}) {
   return out;
 }
 
-/** Passages du RCP qui citent un médicament. La substance prime ; la classe ne sert que si elle est seule citée. */
-export function citations(rcp, cherches) {
+// Ce que dit une phrase de l'association. « N'est pas contre-indiqué » est retiré avant la recherche.
+const NIE = /\b(?:n est|ne sont|n etait|ne semble|non) (?:\w+ )?(?:pas |plus )?(?:\w+ment )?contre indique\w*|(?:aucune|pas de|sans|autres?) contre indications?/g;
+const DIT = [
+  ['CI', /contre indique|contre indication|(?:ne (?:doit|doivent|devra|devront)|ne peut|ne peuvent) (?:\w+ )?(?:pas|jamais) etre (?:\w+ment )?(?:utilise|administre|pris|associe|co ?administre|prescrit|donne)\w*/],
+  ['AD', /deconseille|(?:n est|ne sont|n etait) (?:donc |generalement |actuellement )*pas (?:\w+ment )?(?:recommande|conseille)|(?:doit|doivent|devra|devront|devrait|devraient) (?:\w+ )?etre (?:\w+ment )?evite|\b(?:est|sont) a eviter|ne (?:devrait|devraient) (?:\w+ )?pas etre (?:\w+ment )?(?:utilise|administre|pris|associe|co ?administre|prescrit)/],
+];
+// La phrase doit parler de l'association, pas d'un ajustement de dose ou d'une maladie.
+const ASSOCIATION = /associ|concomitan|co ?administ|simultane|combinaison|conjoint|en meme temps|en cas de traitement|traites? par|recevant|prenant|sous traitement|\bavec\b|contre indique/;
+const HORS_ASSOCIATION = /(?:ajust\w+|adaptation|modification|reduction|augmentation)\b.{0,40}(?:n est|ne sont) (?:\w+ )?pas (?:recommande|necessaire)|antecedents?|allergi|hypersensib|similarite|^pour (?:des|plus d) informations|(?:prenant|recevant) .{0,30}(?:co ?administre|associe)/;
+// La conclusion ne vaut que pour certaines doses ou certains patients.
+const CAS = /\bsauf\b|a moins|excepte|insuffisan|chez (?:les|des|le|l|un|certains)\b(?! (?:patients?|sujets?|personnes?) (?:traites?|prenant|recevant|sous))|\bdoses? .{0,30}(?:superieure|elevee|forte|plus de|\d)|\bmg\b|\ben cas d(?:e|u)?\b(?! (?:traitement|association|prise|administration|co))|lorsque|voie (?:iv|intraveineuse|injectable|parenterale)|(?:premiere|debut|pendant|dans les) .{0,20}(?:heures|jours|semaines)|\bsi\b/;
+
+const decouper = (texte) => texte.split(/\n|(?=[↑↓])|(?<=[.;])\s+(?=[A-ZÀ-Ü«•-])/).map((p) => p.trim()).filter(Boolean);
+
+// Sous un titre qui nomme l'autre médicament : « Cette association est contre-indiquée ».
+const SOUS_TITRE = /^(?:cette|cet|l|une|leur) (?:association|utilisation|administration|prise|co ?administration|combinaison|traitement)(?: \w+ment)?(?: concomitante?| simultanee?| conjointe?)? (?:est|doit|devrait|n est|ne doit|ne devrait)|^(?:association |utilisation |co ?administration )?(?:contre indiquee?|deconseillee?)\b/;
+
+/** Niveau dit en toutes lettres dans un passage : { niveau, phrase, cas }, ou null. La phrase doit citer l'autre médicament. */
+export function conclusion({ titre, texte }, motif, rubrique) {
+  const vues = [];
+  const sousTitre = titre.length < 80 && motif.test(cle(titre));
+  const exclu = new RegExp(`(?:autres? que|a l exception|sauf|excepte|hormis)(?: \\w+){0,2} ${motif.source}`);
+  for (const p of decouper(texte)) {
+    const k = cle(p.replace(/\(?voir (?:aussi |également )?rubriques?[^)]*\)?/gi, '')).replace(NIE, ' ');
+    if (!(motif.test(k) || (sousTitre && SOUS_TITRE.test(k))) || HORS_ASSOCIATION.test(k) || exclu.test(k)) continue;
+    const dit = ASSOCIATION.test(k) && DIT.find(([, m]) => m.test(k));
+    if (dit) vues.push({ niveau: dit[0], phrase: p, cas: CAS.test(k) });
+    else if (rubrique === '4.3' && /associ|concomitan|co ?administ|simultane|en cas de traitement|traites? par|recevant|prenant/.test(k)) vues.push({ niveau: 'CI', phrase: p, cas: CAS.test(k) });
+  }
+  // Le plus grave d'abord ; à niveau égal, une conclusion sans condition l'emporte.
+  return vues.sort((a, b) => (a.niveau === b.niveau ? a.cas - b.cas : a.niveau === 'CI' ? -1 : 1))[0] ?? null;
+}
+
+/** Niveau d'une paire d'après les RCP : le plus grave des passages qui nomment l'autre médicament ; null si aucun ne conclut. */
+export function niveauRcp(passages) {
+  const surs = passages.filter((p) => p.niveau && p.par === 'substance');
+  const niveau = ['CI', 'AD', 'PE', 'PC'].find((n) => surs.some((p) => p.niveau === n));
+  return niveau ? { niveau, cas: surs.filter((p) => p.niveau === niveau).every((p) => p.cas) } : null;
+}
+
+/** Passages du RCP qui citent un médicament. La substance prime ; la classe ne sert que si elle est seule citée.
+ * communes : les deux médicaments partagent une substance ; le RCP se nomme alors lui-même, et ses phrases ne donnent pas de niveau. */
+export function citations(rcp, cherches, { communes = false } = {}) {
   if (!cherches) return [];
   for (const [par, motif] of [['substance', cherches.substances], ['classe', cherches.classes]]) {
     if (!motif) continue;
@@ -168,7 +209,13 @@ export function citations(rcp, cherches) {
       ...extraits(rcp.contreIndications, motif, { ignorer: /hypersensibilite|allergi/ }).map((e) => ({ ...e, niveau: '', rubrique: '4.3' })),
       ...extraits(rcp.interactions, motif, { parTitre: par === 'classe' }).map((e) => ({ ...e, rubrique: '4.5' })),
     ];
-    if (trouves.length) return trouves.map((e) => ({ ...e, par }));
+    if (trouves.length) {
+      return trouves.map((e) => {
+        // Une phrase sur la classe vise souvent un seul de ses membres : elle est citée sans niveau.
+        const dit = e.niveau || communes || par === 'classe' ? null : conclusion(e, motif, e.rubrique);
+        return { ...e, par, ...(dit && { niveau: dit.niveau, phrase: dit.phrase, cas: dit.cas }) };
+      });
+    }
   }
   return [];
 }

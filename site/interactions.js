@@ -181,6 +181,8 @@ function commune(x, y) {
   return noms(x).find((n) => noms(y).includes(n)) ?? '';
 }
 
+export const substanceCommune = (ref, x, y) => commune(analyser(ref, x), analyser(ref, y));
+
 /** Toutes les paires de l'ordonnance, les plus graves d'abord. */
 export function verifier(ref, items) {
   const analyses = items.map((i) => analyser(ref, i));

@@ -1,6 +1,7 @@
 import { blocs, charger, chargerEma, convertir } from './rcp.js';
-import { citations, lireRcp, signature, termes } from './interactions-rcp.js';
-import { NIVEAUX, preparer, verifier, voieLocale } from './interactions.js';
+import { memeClasse, trios } from './associations.js';
+import { citations, lireRcp, niveauRcp, signature, termes } from './interactions-rcp.js';
+import { NIVEAUX, preparer, substanceCommune, verifier, voieLocale } from './interactions.js';
 import { avertissementGrossesse, avertissementRein, brancherClairance, fichePassages } from './vue-passages.js';
 import { STATUTS, avecStatut, buildIndex, equivalents, estCommercialise, search } from './search.js';
 
@@ -233,9 +234,10 @@ function croiserRcps(items) {
     for (const y of items.slice(n + 1)) {
       if (signature(thesaurus, x) === signature(thesaurus, y)) continue; // déjà signalé comme doublon
       const passages = [];
+      const communes = !!substanceCommune(thesaurus, x, y);
       for (const [de, sur] of [[x, y], [y, x]]) {
         const lu = rcpLus.get(de.cis);
-        if (lu) for (const c of citations(lu.rcp, cherches.get(sur))) passages.push({ ...c, lu, sur });
+        if (lu) for (const c of citations(lu.rcp, cherches.get(sur), { communes })) passages.push({ ...c, lu, sur });
       }
       const uniques = passages.filter((p, i) => passages.findIndex((q) => q.texte === p.texte) === i);
       if (uniques.length) paires.push({ x, y, passages: uniques });
@@ -246,24 +248,35 @@ function croiserRcps(items) {
 
 const MAX_PASSAGES = 4;
 
-function passage({ lu, sur, rubrique, niveau, titre, texte, par }) {
+/** Texte où la phrase qui donne le niveau est surlignée. */
+function surligner(texte, phrase) {
+  const i = phrase ? texte.indexOf(phrase) : -1;
+  return i < 0 ? [texte] : [texte.slice(0, i), el('mark', {}, phrase), texte.slice(i + phrase.length)];
+}
+
+const pastilleRcp = ({ niveau, cas }) => [pastille(niveau, NIVEAUX[niveau].rcp), cas ? ' dans certains cas' : ''];
+
+function passage({ lu, sur, rubrique, niveau, titre, texte, par, phrase, cas }) {
   return el('div', { className: 'passage' },
     el('p', { className: 'sous' }, `RCP de ${lu.item.nom}, rubrique ${rubrique}`,
-      niveau ? ', classé sous ' : '', niveau ? pastille(niveau, NIVEAUX[niveau].rcp) : null,
+      niveau ? (phrase ? ' : ' : ', classé sous ') : '', ...(niveau ? pastilleRcp({ niveau, cas }) : []),
       par === 'classe' ? ` : cite une classe ou une propriété de ${sur.nom.split(/[ ,]/)[0]}` : ''),
     titre ? el('p', { className: 'gras' }, titre) : null,
-    el('p', {}, texte));
+    el('p', {}, ...surligner(texte, phrase)));
 }
 
 function passagesPaire({ x, y, passages }, replie) {
-  // Les passages rangés sous un niveau d'abord, dans l'ordre de gravité.
+  // Les passages qui donnent un niveau d'abord, dans l'ordre de gravité.
   const rang = (p) => (Object.keys(NIVEAUX).indexOf(p.niveau) + 5) % 5;
   const tries = [...passages].sort((a, b) => rang(a) - rang(b));
+  const dit = niveauRcp(passages);
   const contenu = [...tries.slice(0, MAX_PASSAGES).map(passage),
     el('p', { className: 'sous' }, tries.length > MAX_PASSAGES ? `${pluriel(tries.length - MAX_PASSAGES, 'autre passage', 'autres passages')} dans les RCP. ` : '',
       ...[...new Set(passages.map((p) => p.lu.item))].flatMap((m) => [officiel(m.cis, `RCP officiel de ${m.nom.split(/[ ,]/)[0]}`), ' ']))];
   const nom = el(replie ? 'strong' : 'p', { className: 'nom' }, `${x.nom} + ${y.nom}`);
-  return el('li', { className: 'interaction' }, ...(replie ? [el('details', {}, el('summary', {}, nom), ...contenu)] : [nom, ...contenu]));
+  const niveau = dit ? [el(replie ? 'span' : 'p', { className: 'niveau' }, ...pastilleRcp(dit), ', d\'après le RCP')] : [];
+  return el('li', { className: `interaction ${dit ? NIVEAUX[dit.niveau].classe : ''}` },
+    ...(replie ? [el('details', {}, el('summary', {}, nom, ' ', ...niveau), ...contenu)] : [...niveau, nom, ...contenu]));
 }
 
 /** Ce qui n'a pas pu être vérifié, médicament par médicament. */
@@ -347,6 +360,17 @@ function vueOrdonnance() {
     vue.push(el('div', { className: 'avis' }, el('strong', {}, 'Même substance en double'),
       el('ul', {}, ...doublons.map((d) => el('li', {}, `${d.substance} : ${d.x.nom} et ${d.y.nom}`)))));
   }
+  for (const t of trios(thesaurus, items)) {
+    vue.push(el('div', { className: 'avis trio' }, el('strong', {}, `Trio à risque : ${t.nom}`), el('p', {}, t.risque),
+      el('ul', {}, ...t.roles.map((r) => el('li', {}, `${r.nom} : ${r.items.map((i) => i.nom).join(' ; ')}`))),
+      t.conduite ? el('p', {}, el('strong', {}, 'Conduite à tenir (thésaurus, IEC et AINS) : '), t.conduite) : null));
+  }
+  const classes = memeClasse(thesaurus, items);
+  if (classes.length) {
+    vue.push(el('div', { className: 'avis' }, el('strong', {}, 'Même classe'),
+      el('p', {}, 'Ces médicaments différents appartiennent à une même classe. L\'association peut être voulue (relais, fond et crise) : à vérifier.'),
+      el('ul', {}, ...classes.map((c) => el('li', {}, `${c.nom} : ${c.items.map((i) => i.nom).join(' ; ')}`)))));
+  }
   if (items.length > 1) {
     for (const r of remarques) {
       vue.push(el('details', { className: 'avis' }, el('summary', {}, el('strong', {}, 'Antivitamine K : remarque du thésaurus sur les antibiotiques et l\'INR')), el('p', {}, r)));
@@ -358,7 +382,8 @@ function vueOrdonnance() {
     el('ul', { className: 'interactions' }, ...interactions.map(carteInteraction)));
   }
   if (items.length > 1) {
-    const paires = croiserRcps(items);
+    const rangPaire = (p) => (Object.keys(NIVEAUX).indexOf(niveauRcp(p.passages)?.niveau) + 5) % 5;
+    const paires = croiserRcps(items).sort((a, b) => rangPaire(a) - rangPaire(b));
     const dansThesaurus = (p) => interactions.some((i) => i.x === p.x && i.y === p.y);
     const nouvelles = paires.filter((p) => !dansThesaurus(p));
     const autres = paires.filter(dansThesaurus);
@@ -366,7 +391,8 @@ function vueOrdonnance() {
     if (!enCours) {
       vue.push(el('p', { className: 'note' }, nouvelles.length
         ? 'Passages des rubriques 4.3 et 4.5 qui citent l\'autre médicament ou sa classe, sans entrée dans le thésaurus. '
-          + 'Repérés automatiquement et cités tels quels, ils peuvent aussi dire qu\'il n\'y a pas d\'interaction : à lire.'
+          + 'La couleur n\'est donnée que si le RCP nomme l\'autre médicament et dit le niveau en toutes lettres. '
+          + 'Sans couleur, le passage peut décrire un risque comme une absence d\'interaction : à lire.'
         : 'Aucun passage supplémentaire trouvé dans les rubriques 4.3 et 4.5 des RCP lus.'),
       el('ul', { className: 'interactions' }, ...nouvelles.map((p) => passagesPaire(p, false))));
       if (autres.length) {
@@ -378,8 +404,8 @@ function vueOrdonnance() {
   vue.push(el('p', { className: 'note' },
     'La dose, la voie, le patient, l\'alcool et le pamplemousse ne sont pas pris en compte. ',
     el('a', { href: infosThesaurus.page, target: '_blank', rel: 'noopener' }, `Thésaurus ANSM, version de ${infosThesaurus.version}`),
-    ', la dernière : l\'ANSM ne le met plus à jour, les niveaux de couleur sont donc figés à cette date. Seules les associations deux à deux sont vérifiées, '
-    + 'et deux médicaments différents d\'une même classe ne sont pas toujours signalés. RCP mis à jour régulièrement. L\'ordonnance reste dans cet onglet du navigateur et s\'efface à sa fermeture.'));
+    ', la dernière : l\'ANSM ne le met plus à jour, ses niveaux sont donc figés à cette date. Les médicaments sont comparés deux à deux ; '
+    + 'le seul trio recherché est IEC ou sartan, diurétique et AINS. RCP mis à jour régulièrement. L\'ordonnance reste dans cet onglet du navigateur et s\'efface à sa fermeture.'));
   return vue;
 }
 
