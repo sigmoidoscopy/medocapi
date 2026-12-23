@@ -9,7 +9,7 @@ header{background:var(--head);color:#fff;padding-block:20px 28px}
 .marque{display:flex;align-items:center;gap:16px;margin-bottom:16px}
 .marque p{margin:2px 0 0;font-size:18px}
 h1{font-size:36px;line-height:1.05;margin:0}
-.marque img{width:72px;height:72px;border-radius:10px;image-rendering:pixelated}
+.marque img{flex:none;width:72px;height:72px;border-radius:10px;image-rendering:pixelated}
 nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
 nav a{white-space:nowrap;color:#fff;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:8px}
 @media(max-width:560px){nav{gap:4px}nav a{padding:10px 12px}}
