@@ -94,6 +94,9 @@ const NIVEAUX = [
 
 const HORS_NIVEAU = /^(autres (formes|interactions|informations|etudes)|etudes?|effets?|interactions?|informations?|donnees|mecanismes?|population)\b/;
 
+// Certains RCP mettent des paragraphes entiers en forme de titre : une phrase reste du texte, sinon son contenu serait perdu.
+const estPhrase = (texte) => !/^\+/.test(texte) && ((texte.length > 90 && /[.;]$/.test(texte)) || texte.length > 300);
+
 /** blocs : paragraphes du RCP dans l'ordre, { texte, titre, rang } (rang du titre, 1 pour le plus important). Garde les rubriques 4.3 et 4.5 et le code ATC. */
 export function lireRcp(blocs) {
   const rubriques = { 4.3: [], 4.5: [] };
@@ -109,7 +112,8 @@ export function lireRcp(blocs) {
       continue;
     }
     if (!atc) atc = /ATC\b[^A-Z]{0,12}([A-Z]\s?\d\s?\d(?:\s?[A-Z]){0,2}(?:\s?\d\s?\d)?)\b/.exec(texte)?.[1].replace(/\s/g, '') ?? '';
-    courante?.push({ texte, k: cle(texte), rang: b.rang, titre: b.titre ?? (/^\+/.test(texte) || (texte.length < 90 && !/[.;,]$/.test(texte) && !/^[•●▪–-]\s/.test(texte))) });
+    const titre = b.titre ?? (/^\+/.test(texte) || (texte.length < 90 && !/[.;,]$/.test(texte) && !/^[•●▪–-]\s/.test(texte)));
+    courante?.push({ texte, k: cle(texte), rang: b.rang, titre: titre && !estPhrase(texte) });
   }
   return { contreIndications: rubriques['4.3'], interactions: rubriques['4.5'], atc };
 }
@@ -153,7 +157,13 @@ function extraits(blocs, motif, { ignorer, parTitre } = {}) {
     }
     const suite = [];
     while (i + 1 < blocs.length && !blocs[i + 1].titre) suite.push(blocs[++i].texte);
-    if (suite.length) out.push({ niveau, titre: b.texte, texte: couper(suite.join('\n')) });
+    // « + Fentanyl : un cas mortel… » : le titre porte lui-même le texte, avec ou sans paragraphe dessous.
+    const [, nom, phrase] = /^(\+[^:]{1,150}?)\s*:\s*(.{40,})$/.exec(b.texte) ?? [];
+    if (phrase) suite.unshift(phrase);
+    else if (!suite.length && b.texte.length > 60 && !/:$/.test(b.texte)) suite.push(b.texte);
+    // « Torsadogènes (sauf méthadone, voir Associations déconseillées) » : le niveau du titre ne vaut pas pour l'exception.
+    const excepte = new RegExp(`\\b(?:sauf|excepte|hormis|a l exception)\\b(?: \\w+){0,8}? ${motif.source}(?! en )`).test(b.k);
+    if (suite.length) out.push({ niveau: excepte ? '' : niveau, titre: nom ?? (suite[0] === b.texte ? '' : b.texte), texte: couper(suite.join('\n')) });
   }
   return out;
 }
