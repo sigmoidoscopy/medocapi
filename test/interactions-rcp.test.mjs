@@ -58,6 +58,33 @@ test('le niveau ne déborde pas sur un titre qui sort de la liste des associatio
   assert.equal(niveau('MILLEPERTUIS'), 'CI');
   assert.equal(niveau('CÉTIRIZINE'), '');
 });
+test('un paragraphe mis en forme de titre n\'est pas perdu', () => {
+  const r = lireRcp([
+    { texte: '4.5. Interactions', titre: true, rang: 5 },
+    { texte: 'Lors de l\'association avec le métoclopramide, une diminution significative (environ 50 %) des concentrations plasmatiques a été observée.', titre: true, rang: 6 },
+    { texte: 'Amiodarone et produits de contraste iodés :', titre: true, rang: 6 },
+    { texte: 'En raison de leur teneur élevée en iode, ces produits peuvent provoquer une hyperthyroïdie ou une hypothyroïdie.', titre: true, rang: 6 },
+    { texte: 'Associations à prendre en compte', titre: true, rang: 6 },
+    { texte: '+ Fentanyl : un cas mortel d\'intoxication due à une interaction possible a été rapporté.' },
+    { texte: '+ Autres analgésiques morphiniques agonistes (codéine, morphine, tramadol)' },
+    { texte: '+ Losartan' }, { texte: 'Risque.' },
+  ]);
+  const premier = (s) => citations(r, termes(ref, med(s)))[0];
+  assert.match(premier('MÉTOCLOPRAMIDE').texte, /environ 50 %/);
+  assert.match(premier('AMIODARONE').texte, /^En raison de leur teneur/);
+  assert.deepEqual([premier('FENTANYL').titre, premier('FENTANYL').niveau], ['+ Fentanyl', 'PC']);
+  assert.match(premier('FENTANYL').texte, /^un cas mortel/);
+  assert.equal(premier('TRAMADOL').niveau, 'PC');
+  assert.equal(premier('LOSARTAN').texte, 'Risque.');
+});
+test('le niveau d\'un titre ne vaut pas pour le médicament qu\'il excepte', () => {
+  const r = lireRcp([
+    { texte: '4.5. Interactions', titre: true }, { texte: 'Associations contre-indiquées', titre: true },
+    { texte: '+ Torsadogènes (sauf antiparasitaires, neuroleptiques et méthadone, voir « Associations déconseillées »)' }, { texte: 'Risque majoré.' },
+    { texte: 'Associations déconseillées', titre: true }, { texte: '+ Méthadone' }, { texte: 'Risque majoré.' },
+  ]);
+  assert.equal(niveauRcp(citations(r, termes(ref, med('MÉTHADONE')))).niveau, 'AD');
+});
 test('un médicament homéopathique n\'est pas cherché', () => {
   assert.equal(termes(ref, med('BELLADONNA POUR PRÉPARATIONS HOMÉOPATHIQUES')), null);
 });
