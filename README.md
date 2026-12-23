@@ -59,6 +59,25 @@ Chaque interaction figure deux fois dans le document, une fois sous chaque parte
 compare les deux et affiche « À vérifier » en cas d'écart. Les écritures de substances propres à la BDPM
 (« acétylsalicylate », « valproate »…) sont dans `site/interactions.js`.
 
+### Source étrangère : Danemark
+
+Quand ni le thésaurus ni les RCP lus ne citent une paire, le site cherche dans la base danoise
+[Interaktionsdatabasen](https://www.interaktionsdatabasen.dk/) de l'agence danoise des médicaments (Lægemiddelstyrelsen),
+réutilisable en citant la source, sans son logo. L'avis s'affiche dans un bloc à part, sans les couleurs des niveaux français, avec la solidité
+des preuves, la date de la fiche et le texte danois. Les associations que la base juge possibles sans précaution ne sont pas reprises.
+
+`site/danemark.json` est versionné : ses textes ont été traduits par une IA (Claude) et sont corrigés à la main. Il ne contient que les
+paires trouvées sans information française le 23 décembre 2026 parmi un millier de substances. L'affichage est dans `site/danemark.js`.
+
+Pour voir ce qui a changé depuis, télécharger un extrait `XML_Dato_3` par le [service web de la base](https://www.pidb.dk/ws/pidbws.asmx)
+(clé d'accès dans le guide de l'agence), puis lancer :
+
+```sh
+node scripts/verifier-danemark.mjs extrait.xml
+```
+
+Le script ne modifie rien : il liste les fiches disparues, et celles dont l'avis ou le texte a changé, à retraduire puis à relire.
+
 ## Fonction rénale
 
 L'onglet « Fonction rénale » reprend les médicaments de l'ordonnance et cite, pour chacun, les passages de son RCP qui parlent
