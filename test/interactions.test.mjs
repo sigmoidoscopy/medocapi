@@ -84,3 +84,28 @@ test('règles écrites sous le titre des classes, et réserves de voie', () => {
   assert.match(pire(erythro('intraveineuse'), med('B', 'CITALOPRAM')), /CI/);
   assert.equal(pire(erythro('orale'), med('B', 'CITALOPRAM')), undefined);
 });
+test('doublon signalé même si la substance est absente du thésaurus, sauf en homéopathie', () => {
+  const doublon = (a, b) => verifier(reel, [med('A', a), med('B', b)]).doublons.map((d) => d.substance);
+  assert.deepEqual(doublon('LÉVÉTIRACÉTAM', 'LÉVÉTIRACÉTAM'), ['levetiracetam']);
+  assert.deepEqual(doublon('CHLORHYDRATE DE CÉTIRIZINE', 'CÉTIRIZINE (DICHLORHYDRATE DE)'), ['cetirizine']);
+  assert.deepEqual(doublon('LÉVÉTIRACÉTAM', 'CÉTIRIZINE'), []);
+  assert.deepEqual(doublon('ARNICA MONTANA POUR PRÉPARATIONS HOMÉOPATHIQUES', 'ARNICA MONTANA POUR PRÉPARATIONS HOMÉOPATHIQUES'), []);
+});
+test('un seul niveau quand le texte du thésaurus dit lequel s\'applique', () => {
+  const niveaux = (a, b, motif) => verifier(reel, [med('A', a), med('B', b)]).interactions
+    .find((i) => motif.test(`${i.a} ${i.b}`))?.niveaux.join('/');
+  for (const [a, b, motif, attendu] of [
+    ['ALPRAZOLAM', 'ZOPICLONE', /SÉDATIFS/, 'PC'],
+    ['OXYBATE DE SODIUM', 'ALPRAZOLAM', /SÉDATIFS/, 'AD'],
+    ['OXYBATE DE SODIUM', 'MORPHINE', /SÉDATIFS/, 'CI'],
+    ['SACUBITRIL', 'PÉRINDOPRIL', /BRADYKININE/, 'CI'],
+    ['VILDAGLIPTINE', 'PÉRINDOPRIL', /BRADYKININE/, 'PC'],
+    ['VILDAGLIPTINE', 'SACUBITRIL', /BRADYKININE/, 'AD'],
+    ['HALOPÉRIDOL', 'CITALOPRAM', /^NEUROLEPTIQUES.*TORSADES/, 'CI'],
+    ['HALOPÉRIDOL', 'AMIODARONE', /^NEUROLEPTIQUES.*TORSADES/, 'AD'],
+    ['ACIDE ACÉTYLSALICYLIQUE', 'RIVAROXABAN', /ANTICOAGULANTS ORAUX/, 'CI/AD/PC'],
+  ]) {
+    assert.equal(niveaux(a, b, motif), attendu, `${a} + ${b}`);
+    assert.equal(niveaux(b, a, motif), attendu, `${b} + ${a}`);
+  }
+});

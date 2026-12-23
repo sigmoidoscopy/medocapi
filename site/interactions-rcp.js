@@ -1,6 +1,8 @@
 // Cherche dans le RCP d'un médicament (rubriques 4.3 et 4.5) ce qui concerne un autre médicament.
 // Le texte est cité tel quel, sans interpréter s'il décrit un risque ou une absence d'interaction.
-import { analyser, cle, reconnaitre } from './interactions.js';
+import { analyser, cle, reconnaitre, SELS, sansSel } from './interactions.js';
+
+export { sansSel };
 
 // Comment les RCP nomment la classe d'un médicament, d'après le début de son code ATC.
 const PAR_ATC = [
@@ -44,20 +46,11 @@ const PAR_CLASSE = [
   [/^topiques gastro/, 'antiacides?|topiques gastro intestinaux|adsorbants?'],
 ];
 
-// Mots d'un nom BDPM qui ne désignent pas la substance elle-même.
-const SELS = new Set(('acetate anhydre arginine base benzoate besilate besylate bromhydrate bromure calcique camsylate carbonate chlorhydrate chlorure citrate '
-  + 'concentrat d de des di dichlorhydrate dihydrate dihydrogene diluee dimesilate disodique du embonate esilate et extrait fumarate gluconate hemi hemifumarate hemihydrate hemipentahydrate '
-  + 'heptahydrate hexahydrate humaine humain hydrate hydratee hydrogenotartrate l la lactate le magnesique magnesium malate maleate meglumine mesilate mesylate micronise monohydrate '
-  + 'monosodique nitrate oxalate palmitate pamoate pentahydrate phosphate pour potassique preparations propanediol propionate recombinant recombinante sec sesquihydrate sodique sodium '
-  + 'solution stearate succinate sulfate tartrate tetrahydrate tosilate tosylate trihydrate trihydratee trisodique xinafoate zincique').split(' '));
 // Présents partout dans les RCP (excipients, solutés, électrolytes) : leur nom seul ne dit rien.
 const BANALS = new Set(['sodium chlorure', 'chlorure de sodium', 'glucose', 'eau', 'oxygene', 'azote', 'lysine', 'glycine', 'ethanol', 'alcool', 'glycerol', 'sorbitol', 'or', 'phosphore', 'mannitol']);
 
 // « Antagonistes du calcium » ne parle pas du calcium.
 const PRECISIONS = { calcium: '(?<!(?:antagonistes?|canaux|inhibiteurs?|bloqueurs?) (?:du |de |des )?)calcium' };
-
-/** Nom d'une substance sans son sel : « CHLORHYDRATE DE METFORMINE » donne « metformine ». */
-export const sansSel = (nom) => cle(nom).split(' ').filter((m) => !SELS.has(m) && !/^\d+$/.test(m)).join(' ');
 
 function noms(ref, item) {
   const out = new Set();

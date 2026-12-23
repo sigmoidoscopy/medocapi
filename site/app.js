@@ -181,7 +181,7 @@ function carteInteraction(i) {
 }
 
 // RCP lus pour l'ordonnance : cis -> { item, recupere, rcp, atc } (item : la spécialité dont le RCP est lu),
-// null si aucun n'est lisible, undefined pendant le chargement.
+// null si aucun n'est lisible, false si le réseau a manqué, undefined pendant le chargement.
 const rcpLus = new Map();
 let parSignature;
 
@@ -221,13 +221,13 @@ function chargerRcps(items) {
   if (!nouveaux.length) return;
   Promise.all(nouveaux.map((i) => trouverRcp(i).then((r) => rcpLus.set(i.cis, r), (err) => {
     console.error(err);
-    rcpLus.set(i.cis, null);
+    rcpLus.set(i.cis, false);
   }))).then(() => { if (state.onglet === 'ordonnance') render(); });
 }
 
 /** Passages de chaque RCP qui citent un autre médicament de l'ordonnance, par paire. */
 function croiserRcps(items) {
-  const cherches = new Map(items.map((i) => [i, termes(thesaurus, i, rcpLus.get(i.cis)?.rcp.atc)]));
+  const cherches = new Map(items.map((i) => [i, termes(thesaurus, i, rcpLus.get(i.cis)?.rcp?.atc)]));
   const paires = [];
   items.forEach((x, n) => {
     for (const y of items.slice(n + 1)) {
@@ -277,11 +277,21 @@ function couverture(items, nonVerifies) {
       if (manque.partiel) notes.push('ses autres substances y sont');
     }
     if (lu === null) notes.push('aucun RCP lisible');
+    else if (lu === false) notes.push('RCP non chargé, connexion interrompue');
     else if (lu && lu.item !== item) notes.push(`RCP lu : celui de ${lu.item.nom}, mêmes substances`);
     if (!notes.length) return null;
-    if (manque && !manque.partiel) notes.push(lu === null ? 'interactions non vérifiées' : 'seuls les RCP sont consultés');
+    if (manque && !manque.partiel) notes.push(lu === null || lu === false ? 'interactions non vérifiées' : 'seuls les RCP sont consultés');
     return el('li', {}, `${item.nom} : ${notes.join(' ; ')}.`);
   }).filter(Boolean);
+}
+
+function reessayer(items) {
+  const b = el('button', { type: 'button' }, 'Relire les RCP manquants');
+  b.addEventListener('click', () => {
+    for (const i of items) if (rcpLus.get(i.cis) === false) rcpLus.delete(i.cis);
+    render();
+  });
+  return b;
 }
 
 const avertissement = () => el('div', { className: 'avis avertissement' }, el('strong', {}, 'Données partielles, logiciel non certifié'),
@@ -331,7 +341,8 @@ function vueOrdonnance() {
   chargerRcps(items);
   const enCours = items.some((i) => rcpLus.get(i.cis) === undefined);
   const manques = couverture(items, nonVerifies);
-  if (manques.length) vue.push(el('div', { className: 'avis' }, el('strong', {}, 'Vérification incomplète'), el('ul', {}, ...manques)));
+  if (manques.length) vue.push(el('div', { className: 'avis' }, el('strong', {}, 'Vérification incomplète'), el('ul', {}, ...manques),
+    items.some((i) => rcpLus.get(i.cis) === false) ? reessayer(items) : ''));
   if (doublons.length) {
     vue.push(el('div', { className: 'avis' }, el('strong', {}, 'Même substance en double'),
       el('ul', {}, ...doublons.map((d) => el('li', {}, `${d.substance} : ${d.x.nom} et ${d.y.nom}`)))));
@@ -367,7 +378,8 @@ function vueOrdonnance() {
   vue.push(el('p', { className: 'note' },
     'La dose, la voie, le patient, l\'alcool et le pamplemousse ne sont pas pris en compte. ',
     el('a', { href: infosThesaurus.page, target: '_blank', rel: 'noopener' }, `Thésaurus ANSM, version de ${infosThesaurus.version}`),
-    ' ; RCP mis à jour régulièrement. L\'ordonnance reste dans cet onglet du navigateur et s\'efface à sa fermeture.'));
+    ', la dernière : l\'ANSM ne le met plus à jour, les niveaux de couleur sont donc figés à cette date. Seules les associations deux à deux sont vérifiées, '
+    + 'et deux médicaments différents d\'une même classe ne sont pas toujours signalés. RCP mis à jour régulièrement. L\'ordonnance reste dans cet onglet du navigateur et s\'efface à sa fermeture.'));
   return vue;
 }
 
