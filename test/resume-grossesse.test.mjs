@@ -53,3 +53,10 @@ test('contraception demandée par le RCP, distincte de la grossesse', () => {
   assert.equal(r.grossesse, null);
   assert.equal(r.contraception.length, 1);
 });
+
+test('phrases qui ne parlent pas de la prise du médicament', () => {
+  assert.equal(niveau('L\'administration de vaccins vivants aux nourrissons exposés in utero n\'est pas recommandée pendant douze mois.'), null);
+  assert.equal(niveau('Il peut être utilisé avec des tératogènes connus, qui sont contre-indiqués pendant la grossesse.'), null);
+  assert.equal(lait('Il est recommandé d\'éviter tout contact étroit entre la patiente et l\'enfant.'), null);
+  assert.equal(niveau('Ce vaccin est contre-indiqué pendant la grossesse.'), 'ci');
+});

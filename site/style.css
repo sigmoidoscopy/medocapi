@@ -104,7 +104,7 @@ footer{color:var(--mute);font-size:14px;padding-block:8px 32px}
 .ligne-visee dl{display:grid;grid-template-columns:minmax(90px,1fr) 2fr;gap:4px 14px;margin:8px 0}
 .ligne-visee dt{color:var(--mute)}
 .ligne-visee dd{margin:0;font-weight:700}
-.passages .vise,.passages mark{background:var(--vise);color:inherit;box-shadow:0 0 0 3px var(--vise)}
+.passages .vise,mark{background:var(--vise);color:inherit;box-shadow:0 0 0 3px var(--vise)}
 .passages td.vise,.passages th.vise{box-shadow:none}
 .invite{border:1px dashed var(--line);border-radius:10px;padding:12px 16px}
 .dfg{font-size:16px}

@@ -38,6 +38,9 @@ const LAIT = {
   ...COMMUNS, arretSi: ['Allaitement à interrompre dans certains cas', 'pc'], possible: ['Utilisation possible', 'pe'],
 };
 
+// Phrases qui parlent d'autre chose que de la prise du médicament : vaccins du nourrisson, autre médicament associé, irradiation de l'entourage.
+const HORS_SUJET = /vaccin\w*.*(?:nourrisson|nouveau ne|enfant)|(?:nourrisson|nouveau ne|enfant).*vaccin|avec des (?:substances )?teratogenes|contact etroit/;
+
 const terme = (k) => TERME.test(k) && !TOUT_TERME.test(k);
 
 /** Conclusions communes aux deux sujets, une fois écartées les contre-indications et les arrêts. */
@@ -136,7 +139,7 @@ export function resumerGrossesse(rubriques) {
       // « Éviter toute grossesse pendant le traitement » vise la contraception, pas la femme enceinte.
       if ((q.search(CONTRACEPTION) >= 0 || q.search(PROJET) >= 0 || courants[0] === 'contraception') && !ENCEINTE.test(q.replace(CONTRACEPTION, '').replace(PROJET, ''))) continue;
       for (const s of sujets(q, courants)) {
-        if (s === 'contraception') continue;
+        if (s === 'contraception' || HORS_SUJET.test(q)) continue;
         const niveau = s === 'grossesse' ? niveauGrossesse(q, cle(sousTitre)) : niveauAllaitement(q);
         if (niveau) lus[s].push({ texte: p, source: '4.6', niveau, contexte: sousTitre });
       }

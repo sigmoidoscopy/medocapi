@@ -14,6 +14,16 @@ const RANG = Object.keys(NIVEAUX);
 
 export const cle = (s) => normalize(s).replace(/[^a-z0-9]+/g, ' ').trim();
 
+// Mots d'un nom BDPM qui ne désignent pas la substance elle-même.
+export const SELS = new Set(('acetate anhydre arginine base benzoate besilate besylate bromhydrate bromure calcique camsylate carbonate chlorhydrate chlorure citrate '
+  + 'concentrat d de des di dichlorhydrate dihydrate dihydrogene diluee dimesilate disodique du embonate esilate et extrait fumarate gluconate hemi hemifumarate hemihydrate hemipentahydrate '
+  + 'heptahydrate hexahydrate humaine humain hydrate hydratee hydrogenotartrate l la lactate le magnesique magnesium malate maleate meglumine mesilate mesylate micronise monohydrate '
+  + 'monosodique nitrate oxalate palmitate pamoate pentahydrate phosphate pour potassique preparations propanediol propionate recombinant recombinante sec sesquihydrate sodique sodium '
+  + 'solution stearate succinate sulfate tartrate tetrahydrate tosilate tosylate trihydrate trihydratee trisodique xinafoate zincique').split(' '));
+
+/** Nom d'une substance sans son sel : « CHLORHYDRATE DE METFORMINE » donne « metformine ». */
+export const sansSel = (nom) => cle(nom).split(' ').filter((m) => !SELS.has(m) && !/^\d+$/.test(m)).join(' ');
+
 // Écritures de la BDPM qui diffèrent de celles du thésaurus : mots cherchés -> nom du thésaurus.
 export const SYNONYMES = {
   acetylsalicylate: 'acide acetylsalicylique', alendronate: 'acide alendronique', risedronate: 'acide risedronique',
@@ -134,10 +144,44 @@ function entre(ref, s1, s2) {
   return trouvees;
 }
 
+const nomme = (motif, s1, s2) => motif.test(s1.cle) || motif.test(s2.cle);
+const deClasse = (motif, s1, s2) => [s1, s2].map((s) => s.classes.some((c) => motif.test(c)));
+
+// Entrées à plusieurs niveaux dont le texte dit lequel vaut pour quelles substances. Le texte complet reste affiché.
+const PRECISER = [
+  [/sauf:\s*- avec l'oxybate de sodium/, (s1, s2) => {
+    if (!nomme(/oxybate/, s1, s2)) return 'PC';
+    return deClasse(/^morphiniques$|^barbituriques$/, s1, s2).some(Boolean) ? 'CI' : 'AD';
+  }],
+  [/entre sacubitril et IEC/, (s1, s2) => {
+    if (!deClasse(/^inhibiteurs de l enzyme de conversion$/, s1, s2).some(Boolean)) return 'AD';
+    if (nomme(/^sacubitril$/, s1, s2)) return 'CI';
+    return deClasse(/^gliptines$/, s1, s2).some(Boolean) ? 'PC' : 'AD';
+  }],
+  [/citalopram, (?:la )?dompéridone, (?:l')?escitalopram, (?:l')?hydroxyzine et (?:la )?pipéraquine[\s\S]*déconseillées?\s*:?\s*- avec les autres/,
+    (s1, s2) => (nomme(/^(?:citalopram|domperidone|escitalopram|hydroxyzine|piperaquine)$/, s1, s2) ? 'CI' : 'AD')],
+];
+
+/** Niveaux d'une entrée pour ces deux substances : un seul quand le texte du thésaurus le précise, sinon tous. */
+function niveauxPour(i, s1, s2) {
+  const regle = i.niveaux.length > 1 && PRECISER.find(([motif]) => motif.test(i.conduite));
+  return regle ? [regle[1](s1, s2)] : i.niveaux;
+}
+
 const LOCALES = /cutanee|ophtalmique|nasale|auriculaire|buccale|vaginale|inhalee|gingivale|articulaire/;
 /** Voie locale d'un médicament, qui change souvent la portée d'une interaction. */
 export const voieLocale = (item) => (item.voies?.length && item.voies.every((v) => LOCALES.test(normalize(v)))
   ? item.voies.join(', ') : '');
+
+/** Substance présente dans les deux médicaments, connue ou non du thésaurus. L'homéopathie n'est pas un doublon. */
+function commune(x, y) {
+  const connue = x.connues.find((s) => y.connues.some((t) => t.cle === s.cle));
+  if (connue) return connue.nom;
+  const noms = (a) => a.absentes.filter((n) => !/homeopathi|homepathi/.test(cle(n))).map(sansSel).filter(Boolean);
+  return noms(x).find((n) => noms(y).includes(n)) ?? '';
+}
+
+export const substanceCommune = (ref, x, y) => commune(analyser(ref, x), analyser(ref, y));
 
 /** Toutes les paires de l'ordonnance, les plus graves d'abord. */
 export function verifier(ref, items) {
@@ -146,15 +190,19 @@ export function verifier(ref, items) {
   const doublons = [];
   analyses.forEach((x, n) => {
     for (const y of analyses.slice(n + 1)) {
-      const trouvees = new Set();
-      const communes = x.connues.filter((s) => y.connues.some((t) => t.cle === s.cle));
-      if (communes.length) doublons.push({ x: x.item, y: y.item, substance: communes[0].nom });
+      const trouvees = new Map();
+      const substance = commune(x, y);
+      if (substance) doublons.push({ x: x.item, y: y.item, substance });
       for (const s1 of [...x.connues, ...x.generales]) {
         for (const s2 of [...y.connues, ...y.generales]) {
-          if (s1.cle !== s2.cle && !(s1.generale && s2.generale)) for (const i of entre(ref, s1, s2)) trouvees.add(i);
+          if (s1.cle !== s2.cle && !(s1.generale && s2.generale)) {
+            for (const i of entre(ref, s1, s2)) trouvees.set(i, new Set([...trouvees.get(i) ?? [], ...niveauxPour(i, s1, s2)]));
+          }
         }
       }
-      for (const i of trouvees) interactions.push({ x: x.item, y: y.item, ...i });
+      for (const [i, niveaux] of trouvees) {
+        interactions.push({ x: x.item, y: y.item, ...i, niveaux: RANG.filter((n) => niveaux.has(n)) });
+      }
     }
   });
   interactions.sort((a, b) => pire(a) - pire(b));

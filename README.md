@@ -36,6 +36,12 @@ précaution d'emploi en bleu, à prendre en compte en jaune. Si le niveau dépen
 Le site cherche aussi, dans les rubriques 4.3 et 4.5 du RCP de chaque médicament, les passages qui citent les autres :
 par le nom de la substance, sinon par la classe (code ATC, classes du thésaurus). Ces passages sont cités tels quels et
 séparés du thésaurus, car un texte libre peut aussi dire qu'il n'y a pas d'interaction. Ils suivent la mise à jour des RCP.
+Une paire prend une couleur « d'après le RCP » quand un passage nomme l'autre substance et dit en toutes lettres
+« contre-indiqué », « déconseillé », « non recommandé » ou « à éviter ». La phrase est surlignée. Un passage qui ne cite que
+la classe reste sans couleur : il vise souvent un seul de ses membres.
+
+`site/associations.js` signale en plus le trio IEC ou sartan, diurétique et AINS, et les médicaments différents d'une même
+classe (IPP, AINS, statines, benzodiazépines…). Les classes viennent du thésaurus, complétées par une liste tenue à la main.
 Quand le RCP d'une spécialité n'est pas lisible, celui d'une spécialité de mêmes substances est utilisé, et nommé.
 
 `npm run ema` (avec `pdftotext`) lit les PDF des RCP européens et garde les rubriques 4.2 à 4.6 dans `site/rcp/ema/`,
@@ -73,7 +79,7 @@ l'[EMA](https://www.ema.europa.eu/en/about-us/legal-notice) sont réutilisables 
 
 ## Grossesse et allaitement
 
-L'onglet « Grossesse » commence par un résumé : une étiquette pour la grossesse et une pour l'allaitement, tirées par des règles
+L'onglet « Grossesse et allaitement » commence par un résumé : une étiquette pour la grossesse et une pour l'allaitement, tirées par des règles
 (`site/resume-grossesse.js`) des rubriques 4.3 et 4.6, avec les phrases qui les justifient. La phrase la plus stricte donne
 l'étiquette ; sans phrase reconnue, le site écrit « Pas de conclusion repérée ». Il donne ensuite, pour chaque médicament, la rubrique 4.6 du RCP en entier et les passages des
 rubriques 4.3 et 4.4 sur la grossesse, la contraception ou l'allaitement. Les fiches du CRAT ne sont ni copiées ni lues par le

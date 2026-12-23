@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { lireEma } from '../scripts/ema.mjs';
 import { preparer } from '../site/interactions.js';
-import { citations, lireRcp, signature, termes } from '../site/interactions-rcp.js';
+import { citations, lireRcp, niveauRcp, signature, termes } from '../site/interactions-rcp.js';
 
 const ref = preparer(JSON.parse(readFileSync(new URL('../site/interactions.json', import.meta.url))));
 const med = (...substances) => ({ substances: substances.map((s) => [s, '']) });
@@ -76,4 +76,29 @@ test('RCP européen : rubriques, intertitres, sauts de page', () => {
   assert.deepEqual(citations(lu, termes(ref, med('MÉTHOTREXATE')))[0], { niveau: '', titre: 'Méthotrexate', rubrique: '4.5', par: 'substance',
     texte: 'L’administration concomitante de ce médicament et de méthotrexate augmente la concentration du méthotrexate dans le sang.' });
   assert.equal(lireEma('rien'), null);
+});
+test('niveau écrit dans une phrase qui nomme l\'autre médicament', () => {
+  const dit = (texte, substance, { atc, titre, rubrique = '4.5', ...options } = {}) => {
+    const r = lireRcp([{ texte: `${rubrique}. Rubrique`, titre: true }, ...(titre ? [{ texte: titre, titre: true }] : []), { texte }]);
+    const [c] = citations(r, termes(ref, med(substance), atc), options);
+    return c?.niveau ? c.niveau + (c.cas ? '*' : '') : '';
+  };
+  assert.equal(dit('Par mesure de précaution, l\'association d\'oméprazole doit être déconseillée.', 'OMÉPRAZOLE'), 'AD');
+  assert.equal(dit('L\'administration concomitante de simvastatine est contre-indiquée.', 'SIMVASTATINE'), 'CI');
+  assert.equal(dit('L\'administration concomitante de simvastatine n\'est pas contre-indiquée.', 'SIMVASTATINE'), '');
+  assert.equal(dit('L\'association à des doses de simvastatine supérieures à 40 mg n\'est pas recommandée.', 'SIMVASTATINE'), 'AD*');
+  assert.equal(dit('Aucun ajustement de dose n\'est recommandé avec la simvastatine.', 'SIMVASTATINE'), '');
+  assert.equal(dit('Un ajustement de la dose n\'est pas recommandé en association avec la simvastatine.', 'SIMVASTATINE'), '');
+  assert.equal(dit('Association avec la colchicine.', 'COLCHICINE', { rubrique: '4.3' }), 'CI');
+  assert.equal(dit('Antécédents d\'asthme déclenché par l\'association avec la colchicine.', 'COLCHICINE', { rubrique: '4.3' }), '');
+  assert.equal(dit('Association aux antiarythmiques autres que l\'amiodarone.', 'AMIODARONE', { rubrique: '4.3' }), '');
+  assert.equal(dit('Association avec sacubitril/valsartan.', 'VALSARTAN', { rubrique: '4.3' }), '');
+  assert.equal(dit('Cette association est contre-indiquée.', 'MÉTHOTREXATE', { titre: '+ Méthotrexate' }), 'CI');
+  assert.equal(dit('L\'association aux IPP est déconseillée.', 'OMÉPRAZOLE', { atc: 'A02BC01' }), '');
+  assert.equal(dit('L\'association de simvastatine est contre-indiquée.', 'SIMVASTATINE', { communes: true }), '');
+});
+test('niveau d\'une paire : le plus grave, sans tenir compte des passages sur la classe', () => {
+  const p = (niveau, par, cas) => ({ niveau, par, cas });
+  assert.deepEqual(niveauRcp([p('AD', 'substance', false), p('CI', 'substance', true), p('CI', 'classe', false)]), { niveau: 'CI', cas: true });
+  assert.equal(niveauRcp([p('CI', 'classe', false), p('', 'substance')]), null);
 });
