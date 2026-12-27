@@ -1,3 +1,4 @@
+import { choisirParties } from './rein.js';
 import { blocs, charger, chargerEma, convertir } from './rcp.js';
 import { memeClasse, trios } from './associations.js';
 import { citations, lireRcp, niveauRcp, signature, termes } from './interactions-rcp.js';
@@ -10,7 +11,7 @@ import { STATUTS, avecStatut, buildIndex, debutDeNom, equivalents, estCommercial
 const PAGE = 50;
 const ONGLETS = ['recherche', 'rupture', 'ordonnance', 'rein', 'grossesse'];
 const $ = (id) => document.getElementById(id);
-const state = { onglet: 'recherche', statut: 1, limite: PAGE };
+const state = { onglet: 'recherche', statut: 1, limite: PAGE, vue: null }; // vue : « nom » ou « indication » si elle a été choisie, null sinon
 let index;
 let thesaurus; // null si son chargement a échoué
 let infosThesaurus;
@@ -56,12 +57,25 @@ const officiel = (cis, texte) => el('a', {
   target: '_blank', rel: 'noopener',
 }, texte);
 
+/** Posologie d'un RCP européen, tirée du PDF ; rien si le site ne l'a pas lue. */
+async function posologieEma(adresse, item) {
+  const lu = await chargerEma(adresse).catch(() => null);
+  const { propres, autres } = choisirParties(lu?.parties ?? [], item.nom);
+  const parties = (propres.length ? propres : autres).filter((p) => p.rubriques['4.2']);
+  if (!parties.length) return [];
+  const plusieurs = parties.length > 1 || !propres.length;
+  return [el('h4', {}, '4.2 Posologie et mode d\'administration'),
+    ...parties.flatMap((p) => [plusieurs && p.nom ? el('p', { className: 'gras' }, p.nom) : '', el('pre', { tabIndex: 0 }, p.rubriques['4.2'])]),
+    el('p', { className: 'note' }, `Texte extrait du PDF le ${new Date(lu.recupere).toLocaleDateString('fr-FR')} : la mise en page des tableaux peut être abîmée, vérifiez dans le PDF.`)];
+}
+
 function rcp(item) {
   const zone = el('div', { className: 'rcp-zone' }, el('p', {}, 'Chargement du RCP…'));
   charger(item.cis).then((r) => {
     if (r?.ema) {
       zone.replaceChildren(el('p', {}, 'Médicament autorisé au niveau européen : son RCP est un PDF publié par l\'EMA. ',
-        el('a', { href: r.ema, target: '_blank', rel: 'noopener' }, 'Ouvrir le RCP (PDF)')));
+        el('a', { href: r.ema, target: '_blank', rel: 'noopener' }, 'Ouvrir le RCP complet (PDF)')));
+      posologieEma(r.ema, item).then((blocsEma) => zone.append(...blocsEma));
       return;
     }
     if (!r?.html) {
@@ -76,13 +90,18 @@ function rcp(item) {
     const cadre = el('div', { className: 'rcp', tabIndex: 0 }, contenu);
     cadre.setAttribute('role', 'region');
     cadre.setAttribute('aria-label', `RCP de ${item.nom}`);
-    choix.addEventListener('change', () => {
+    // Seul le cadre défile : la page reste où elle est.
+    const aller = () => {
       const t = titres[choix.value];
       if (t) cadre.scrollTop += t.getBoundingClientRect().top - cadre.getBoundingClientRect().top - 8;
-    });
+    };
+    choix.addEventListener('change', aller);
     zone.replaceChildren(choix, cadre, el('p', { className: 'note' },
       `Texte officiel récupéré le ${new Date(r.recupere).toLocaleDateString('fr-FR')}. `,
       officiel(item.cis, 'Vérifier sur le site officiel')));
+    // La posologie est ce qu'on cherche le plus souvent ; le reste du RCP est au-dessus et au-dessous.
+    const posologie = titres.findIndex((t) => /^\s*4\.\s?2\b/.test(t.textContent));
+    if (posologie >= 0) { choix.value = posologie; aller(); }
   }).catch((err) => {
     console.error(err);
     zone.replaceChildren(el('p', {}, 'Le RCP n\'a pas pu être chargé. ', officiel(item.cis, 'Le lire sur le site officiel')));
@@ -481,6 +500,7 @@ function render() {
   let trouves = [];
   let resume;
   let indications = [];
+  let parIndication = false;
   if (rupture) {
     for (const b of $('filtres-rupture').children) b.setAttribute('aria-pressed', String(Number(b.dataset.statut) === state.statut));
     trouves = search(avecStatut(index.items, state.statut), q);
@@ -491,18 +511,28 @@ function render() {
   } else {
     let tous = search(index.items, q);
     if (!prescrire) {
-      indications = vueIndications(q, debutDeNom(tous, q));
+      indications = vueIndications(q);
+      parIndication = indications.length > 0 && (state.vue ? state.vue === 'indication' : !debutDeNom(tous, q));
       // « HTA » ne doit pas proposer « naphtaline » quand l'indication répond déjà.
       if (indications.length) tous = tous.filter((m) => parMotEntier(m, q));
     }
     trouves = prescrire || $('commercialises').checked ? tous.filter((m) => estCommercialise(m) || m.dispos.length) : tous;
     const masques = tous.length - trouves.length;
-    resume = pluriel(trouves.length, 'résultat', 'résultats') + (indications.length ? ' par nom' : '')
+    resume = pluriel(trouves.length, 'résultat', 'résultats')
       + (masques ? `, ${pluriel(masques, 'non commercialisé masqué', 'non commercialisés masqués')}` : '')
       + (!prescrire && indicationsAbsentes() ? '. La recherche par indication n\'a pas pu être chargée.' : '');
   }
+  const deuxVues = state.onglet === 'recherche' && q.length >= 2;
+  $('vues').hidden = !deuxVues;
+  $('vue-nom').textContent = `Par nom de médicament (${trouves.length.toLocaleString('fr-FR')})`;
+  $('vue-nom').setAttribute('aria-pressed', String(!parIndication));
+  $('vue-indication').textContent = indications.length ? 'Par indication' : 'Par indication (0)';
+  $('vue-indication').setAttribute('aria-pressed', String(parIndication));
+  $('vue-indication').disabled = !indications.length;
+  if (deuxVues) $('filtres-recherche').hidden = parIndication;
+  $('indications').replaceChildren(...(deuxVues && !parIndication ? [] : indications));
+  if (parIndication) { trouves = []; resume = ''; }
   $('resume').textContent = resume;
-  $('indications').replaceChildren(...indications);
   $('resultats').replaceChildren(...trouves.slice(0, state.limite).map(prescrire ? suggestion : carte));
   if (rein) $('rein-liste').replaceChildren(...vuePassages('rein', 'la fonction rénale'));
   else if (grossesse) $('grossesse').replaceChildren(avertissementGrossesse(), ...vuePassages('grossesse', 'la grossesse et l\'allaitement'));
@@ -514,6 +544,7 @@ function lireAdresse(adresse = location.hash) {
   const [onglet, q = ''] = adresse.slice(1).split('/');
   state.onglet = ONGLETS.includes(onglet) ? onglet : 'recherche';
   state.limite = PAGE;
+  state.vue = null;
   try { $('q').value = decodeURIComponent(q); } catch { $('q').value = ''; }
   render();
 }
@@ -521,6 +552,7 @@ function lireAdresse(adresse = location.hash) {
 function saisie() {
   state.limite = PAGE;
   const q = $('q').value.trim();
+  if (!q) state.vue = null;
   try {
     history.replaceState(null, '', `#${state.onglet}${q ? `/${encodeURIComponent(q)}` : ''}`);
   } catch { /* adresse non modifiable dans certains cadres */ }
@@ -560,6 +592,7 @@ brancherClairance($('clairance'), $('clairance-resultat'), () => { if (state.ong
 let delai;
 $('q').addEventListener('input', () => { clearTimeout(delai); delai = setTimeout(saisie, 120); });
 $('commercialises').addEventListener('change', saisie);
+for (const vue of ['nom', 'indication']) $(`vue-${vue}`).addEventListener('click', () => { state.vue = vue; state.limite = PAGE; render(); });
 $('plus').addEventListener('click', () => { state.limite += PAGE; render(); });
 window.addEventListener('hashchange', () => lireAdresse());
 for (const t of ONGLETS) {

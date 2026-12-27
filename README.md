@@ -27,7 +27,8 @@ convertis à l'affichage, voir `site/rcp.js`.
 ## Recherche par indication
 
 La recherche principale accepte aussi une indication (« otite externe », « zona », « HTA »…). `npm run indications` rassemble la rubrique 4.1
-et la classe (code ATC) de tous les RCP téléchargés dans `site/data/indications.json`. Il y a deux niveaux de réponse :
+et la classe (code ATC) de tous les RCP téléchargés dans `site/data/indications.json`. Les résultats par nom et par indication sont dans
+deux vues séparées ; la vue ouverte d'abord est « Par nom » si la recherche commence un nom de médicament ou de substance, sinon « Par indication ». Il y a deux niveaux de réponse :
 
 - **Situations préparées** (`site/situations.js`) : une vingtaine de situations courantes, où les médicaments sont rangés par choix pratique, par exemple
   tympan fermé ou ouvert pour l'otite externe. Le fichier ne contient que des règles de tri et des notes ; les spécialités viennent des données du jour. Pour les infections,

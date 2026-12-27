@@ -92,21 +92,18 @@ export function accueil(choisir) {
     }))];
 }
 
-/**
- * Résultats par indication. parNom : la recherche est le début d'un nom de médicament ; tout est alors replié,
- * pour ne pas repousser la réponse attendue.
- */
-export function vueIndications(q, parNom) {
+/** Résultats par indication, ou une liste vide. */
+export function vueIndications(q) {
   if (!ind) return [];
   const { trouvees, exacte } = situations(q);
   const classes = exacte ? [] : chercherIndication(ind, items, q);
   if (!trouvees.length && !classes.length) return [];
-  const vue = trouvees.map((s) => vueSituation(s, !parNom && trouvees.length === 1));
+  const vue = trouvees.map((s) => vueSituation(s, trouvees.length === 1));
   if (classes.length) {
-    vue.push(repli(`Médicaments dont l'indication cite « ${q} », par classe`, !parNom && !trouvees.length,
+    vue.push(repli(`Médicaments dont l'indication cite « ${q} », par classe`, !trouvees.length,
       () => [el('div', { className: 'groupes' }, ...classes.map(groupe))]));
   }
-  return [el('h2', {}, 'Par indication'), ...vue, rappel()];
+  return [...vue, rappel()];
 }
 
 export const indicationsAbsentes = () => ind === null;
