@@ -71,9 +71,9 @@ const motsDe = (text) => normalize(text).split(/[^a-z0-9.]+/).filter(Boolean);
 /** Vrai si chaque mot cherché commence un mot du nom ou des substances, ou si la recherche est un code. */
 export const parMotEntier = (item, text) => /^[\d\s]+$/.test(text) || motsDe(text).every((m) => texteDe(item).includes(` ${m}`));
 
-/** Vrai si un des médicaments porte un nom, ou une substance, qui commence par le texte cherché. */
+/** Vrai si un des médicaments trouvés porte un nom, ou une substance, qui commence par le premier mot cherché (« amoxicilline 1 g »). */
 export function debutDeNom(items, text) {
-  const debut = motsDe(text).join(' ');
+  const debut = motsDe(text)[0] ?? '';
   return items.some((i) => [i.nomNorm, ...i.substances.map(([nom]) => normalize(nom))].some((n) => n.replace(/[^a-z0-9.]+/g, ' ').startsWith(debut)));
 }
 
