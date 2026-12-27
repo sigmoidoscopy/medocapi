@@ -5,6 +5,7 @@ import { AVIS, PREUVES, complementDanois, preparerDanemark } from './danemark.js
 import { NIVEAUX, preparer, substanceCommune, verifier, voieLocale } from './interactions.js';
 import { repli, vueRcp } from './vue-rcp.js';
 import { avertissementGrossesse, avertissementRein, brancherClairance, fichePassages } from './vue-passages.js';
+import { estIndication } from './indications.js';
 import { accueil, chargerIndications, indicationsAbsentes, vueIndications } from './vue-indications.js';
 import { STATUTS, avecStatut, buildIndex, debutDeNom, equivalents, estCommercialise, parMotEntier, search } from './search.js';
 
@@ -460,7 +461,7 @@ function render() {
     let tous = search(index.items, q);
     if (!prescrire) {
       indications = vueIndications(q);
-      parIndication = indications.length > 0 && (state.vue ? state.vue === 'indication' : !debutDeNom(tous, q));
+      parIndication = indications.length > 0 && (state.vue ? state.vue === 'indication' : estIndication(q) || !debutDeNom(tous, q));
       // « HTA » ne doit pas proposer « naphtaline » quand l'indication répond déjà.
       if (indications.length) tous = tous.filter((m) => parMotEntier(m, q));
     }

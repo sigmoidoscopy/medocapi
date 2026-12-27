@@ -168,6 +168,9 @@ export function situations(q) {
   return { trouvees, exacte: false };
 }
 
+/** Vrai si la recherche est exactement une situation préparée ou une abréviation connue : « gale » passe avant les noms qui commencent ainsi. */
+export const estIndication = (q) => situations(q).exacte || serrer(q) in TERMES;
+
 /** Groupes d'une situation, puis le reste : les médicaments dont le RCP la cite sans entrer dans un groupe. */
 export function detailler(ind, items, situation) {
   const cites = citant(ind, items, situation.mots, situation.sauf);

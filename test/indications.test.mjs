@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { assembler, lireIndications, paragraphesHtml, phrasesEma } from '../scripts/indications.mjs';
 import { lireParties } from '../scripts/ema.mjs';
-import { chercherIndication, completerClasses, detailler, preparerIndications, principes, situations } from '../site/indications.js';
+import { chercherIndication, completerClasses, detailler, estIndication, preparerIndications, principes, situations } from '../site/indications.js';
 import { SITUATIONS } from '../site/situations.js';
 import { debutDeNom, parMotEntier } from '../site/search.js';
 
@@ -66,6 +66,7 @@ test('situations trouvées par nom, synonyme ou début de mot', () => {
   assert.deepEqual(noms('otite'), ['otite-externe', 'otite-moyenne']);
   assert.deepEqual(noms('doliprane'), []);
   assert.deepEqual(noms(''), []);
+  assert.deepEqual(['gale', 'ic', 'amoxicilline', 'otite'].map(estIndication), [true, true, false, false]);
 });
 test('classe reprise d\'une spécialité de mêmes substances quand le RCP n\'a pas de code', () => {
   const deux = [item('a', 'A', 'orale', 'RAMIPRIL'), item('b', 'B', 'orale', 'RAMIPRIL')];
@@ -89,4 +90,6 @@ test('« HTA » n\'est pas un mot de naphtaline, « amoxi » commence un nom', (
   assert.equal(parMotEntier(m, 'hta'), false);
   assert.equal(debutDeNom([m], 'naph'), true);
   assert.equal(debutDeNom([m], 'taline'), false);
+  const a = { nomNorm: 'amoxicilline almus 1 g, comprime', substances: [['AMOXICILLINE', '']] };
+  assert.equal(debutDeNom([a], 'amoxicilline 1 g'), true);
 });
