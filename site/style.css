@@ -129,3 +129,9 @@ footer{color:var(--mute);font-size:14px;padding-block:8px 32px}
 .cite{border-left:3px solid var(--line);padding-left:12px;margin:4px 0 8px;font-size:15px}
 .specialites{list-style:none;margin:0;padding-left:14px}
 .situations{display:flex;flex-wrap:wrap;gap:8px}
+#vues{display:flex;margin-bottom:12px}
+#vues button{flex:1;font-weight:600;font-size:17px;padding:12px 8px;border:2px solid var(--head);border-radius:0;overflow-wrap:break-word}
+#vues button:first-child{border-radius:10px 0 0 10px}
+#vues button:last-child{border-radius:0 10px 10px 0;border-left:0}
+.rcp-zone pre{font:14px/1.45 ui-monospace,Consolas,monospace;overflow:auto;max-height:75vh;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0}
+.rcp-zone h4{font-size:17px;margin:14px 0 6px}
