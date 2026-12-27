@@ -66,7 +66,6 @@ button:disabled{color:var(--mute);cursor:default}
 .fiche h3{font-size:16px;margin:14px 0 4px}
 .fiche ul{margin:0;padding-left:20px}
 .fiche li{margin:3px 0;overflow-wrap:anywhere}
-.vers-rcp{margin-top:2px}
 .rcp-zone select{font:inherit;width:100%;min-height:44px;padding:8px 10px;margin:4px 0 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:inherit}
 .rcp{border:1px solid var(--line);border-radius:8px;padding:4px 18px;max-height:75vh;overflow:auto;overscroll-behavior:contain}
 .rcp-texte{max-width:75ch;overflow-wrap:break-word}
@@ -133,5 +132,18 @@ footer{color:var(--mute);font-size:14px;padding-block:8px 32px}
 #vues button{flex:1;font-weight:600;font-size:17px;padding:12px 8px;border:2px solid var(--head);border-radius:0;overflow-wrap:break-word}
 #vues button:first-child{border-radius:10px 0 0 10px}
 #vues button:last-child{border-radius:0 10px 10px 0;border-left:0}
-.rcp-zone pre{font:14px/1.45 ui-monospace,Consolas,monospace;overflow:auto;max-height:75vh;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0}
-.rcp-zone h4{font-size:17px;margin:14px 0 6px}
+.rcp-zone pre{font:14px/1.45 ui-monospace,Consolas,monospace;overflow-x:auto;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0}
+.rcp-zone :is(.extrait,.pdf) p{white-space:pre-line;margin:8px 0}
+.rcp-zone .gras{font-weight:700}
+.rcp-zone .puce{padding-left:20px;margin:4px 0}
+.rcp-zone h5{font-size:17px;margin:16px 0 6px}
+.rcp-zone h6{font-size:16px;margin:12px 0 4px;text-decoration:underline}
+.extrait{max-width:75ch;max-height:65vh;overflow:hidden;border-left:4px solid var(--head);padding-left:14px}
+.extrait.entier{max-height:none}
+.extrait.coupe:not(.entier){mask-image:linear-gradient(#000 80%,transparent)}
+.extrait .tableau{overflow-x:auto}
+.section{border-top:1px solid var(--line)}
+.section>summary{display:list-item;list-style:disclosure-closed inside;padding:12px 0;font-weight:600}
+.section[open]>summary{list-style-type:disclosure-open}
+.section[open]{padding-bottom:12px}
+.fiche>button{margin-top:12px}
