@@ -24,6 +24,11 @@ les suivantes prennent les nouveautés et rafraîchissent les 1500 plus anciens,
 complet en cinq jours environ. Les symboles de la police Word « Symbol » (≥, ≤, µ…) sont
 convertis à l'affichage, voir `site/rcp.js`.
 
+## Fiche d'un médicament
+
+La posologie (rubrique 4.2 du RCP) vient en premier, après une éventuelle rupture ; contre-indications, RCP complet, prix et génériques sont repliés dessous.
+Pour un RCP européen, elle vient du texte du PDF de l'EMA. L'affichage est dans `site/vue-rcp.js`.
+
 ## Recherche par indication
 
 La recherche principale accepte aussi une indication (« otite externe », « zona », « HTA »…). `npm run indications` rassemble la rubrique 4.1

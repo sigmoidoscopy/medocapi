@@ -49,7 +49,10 @@ function ligne({ nom, voies, items: liste, phrase, hopital }) {
     if (!details.open || details.children.length > 1) return;
     if (phrase) details.append(el('p', { className: 'cite' }, `RCP, rubrique 4.1 : « ${phrase} »`));
     const triees = [...liste].sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { numeric: true }));
-    details.append(el('ul', { className: 'specialites' }, ...triees.map(carte)));
+    const cartes = triees.map(carte);
+    details.append(el('ul', { className: 'specialites' }, ...cartes));
+    // Une seule spécialité : sa fiche s'ouvre avec la ligne, sans second appui.
+    if (cartes.length === 1) cartes[0].querySelector('details').open = true;
   });
   return el('li', {}, details);
 }

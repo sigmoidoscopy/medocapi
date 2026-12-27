@@ -1,9 +1,9 @@
-import { choisirParties } from './rein.js';
 import { blocs, charger, chargerEma, convertir } from './rcp.js';
 import { memeClasse, trios } from './associations.js';
 import { citations, lireRcp, niveauRcp, signature, termes } from './interactions-rcp.js';
 import { AVIS, PREUVES, complementDanois, preparerDanemark } from './danemark.js';
 import { NIVEAUX, preparer, substanceCommune, verifier, voieLocale } from './interactions.js';
+import { repli, vueRcp } from './vue-rcp.js';
 import { avertissementGrossesse, avertissementRein, brancherClairance, fichePassages } from './vue-passages.js';
 import { accueil, chargerIndications, indicationsAbsentes, vueIndications } from './vue-indications.js';
 import { STATUTS, avecStatut, buildIndex, debutDeNom, equivalents, estCommercialise, parMotEntier, search } from './search.js';
@@ -57,87 +57,32 @@ const officiel = (cis, texte) => el('a', {
   target: '_blank', rel: 'noopener',
 }, texte);
 
-/** Posologie d'un RCP européen, tirée du PDF ; rien si le site ne l'a pas lue. */
-async function posologieEma(adresse, item) {
-  const lu = await chargerEma(adresse).catch(() => null);
-  const { propres, autres } = choisirParties(lu?.parties ?? [], item.nom);
-  const parties = (propres.length ? propres : autres).filter((p) => p.rubriques['4.2']);
-  if (!parties.length) return [];
-  const plusieurs = parties.length > 1 || !propres.length;
-  return [el('h4', {}, '4.2 Posologie et mode d\'administration'),
-    ...parties.flatMap((p) => [plusieurs && p.nom ? el('p', { className: 'gras' }, p.nom) : '', el('pre', { tabIndex: 0 }, p.rubriques['4.2'])]),
-    el('p', { className: 'note' }, `Texte extrait du PDF le ${new Date(lu.recupere).toLocaleDateString('fr-FR')} : la mise en page des tableaux peut être abîmée, vérifiez dans le PDF.`)];
-}
-
-function rcp(item) {
-  const zone = el('div', { className: 'rcp-zone' }, el('p', {}, 'Chargement du RCP…'));
-  charger(item.cis).then((r) => {
-    if (r?.ema) {
-      zone.replaceChildren(el('p', {}, 'Médicament autorisé au niveau européen : son RCP est un PDF publié par l\'EMA. ',
-        el('a', { href: r.ema, target: '_blank', rel: 'noopener' }, 'Ouvrir le RCP complet (PDF)')));
-      posologieEma(r.ema, item).then((blocsEma) => zone.append(...blocsEma));
-      return;
-    }
-    if (!r?.html) {
-      zone.replaceChildren(el('p', {}, r ? 'Aucun RCP publié pour cette spécialité. ' : 'RCP non repris sur ce site. ',
-        officiel(item.cis, 'Voir la fiche officielle')));
-      return;
-    }
-    const { contenu, titres } = convertir(r.html);
-    const choix = el('select', {}, el('option', { value: '' }, 'Aller à la rubrique…'),
-      ...titres.map((t, i) => el('option', { value: i }, t.textContent.trim())));
-    choix.setAttribute('aria-label', 'Aller à une rubrique du RCP');
-    const cadre = el('div', { className: 'rcp', tabIndex: 0 }, contenu);
-    cadre.setAttribute('role', 'region');
-    cadre.setAttribute('aria-label', `RCP de ${item.nom}`);
-    // Seul le cadre défile : la page reste où elle est.
-    const aller = () => {
-      const t = titres[choix.value];
-      if (t) cadre.scrollTop += t.getBoundingClientRect().top - cadre.getBoundingClientRect().top - 8;
-    };
-    choix.addEventListener('change', aller);
-    zone.replaceChildren(choix, cadre, el('p', { className: 'note' },
-      `Texte officiel récupéré le ${new Date(r.recupere).toLocaleDateString('fr-FR')}. `,
-      officiel(item.cis, 'Vérifier sur le site officiel')));
-    // La posologie est ce qu'on cherche le plus souvent ; le reste du RCP est au-dessus et au-dessous.
-    const posologie = titres.findIndex((t) => /^\s*4\.\s?2\b/.test(t.textContent));
-    if (posologie >= 0) { choix.value = posologie; aller(); }
-  }).catch((err) => {
-    console.error(err);
-    zone.replaceChildren(el('p', {}, 'Le RCP n\'a pas pu être chargé. ', officiel(item.cis, 'Le lire sur le site officiel')));
-  });
-  return zone;
-}
-
 function fiche(item) {
   const eq = equivalents(index, item);
-  const titreRcp = el('h3', {}, 'Résumé des caractéristiques du produit (RCP)');
-  const versRcp = el('button', { type: 'button', className: 'vers-rcp' }, 'Aller au RCP');
-  versRcp.addEventListener('click', () => titreRcp.scrollIntoView());
-  const div = el('div', { className: 'fiche' }, versRcp, ' ', boutonOrdonnance(item),
+  const section = (titre, lignes) => (lignes.length ? repli(titre, () => [el('ul', {}, ...lignes)]) : null);
+  // Ce qu'un prescripteur cherche d'abord : la dose. Une rupture passe avant, car elle change le choix ; le reste est replié.
+  return el('div', { className: 'fiche' },
     ...bloc('Disponibilité (ANSM)', item.dispos.map((d) => ligneDispo(item, d))),
-    ...bloc('Composition', item.substances.map(([nom, dose]) => el('li', {}, dose ? `${nom}, ${dose}` : nom))),
-    ...bloc('Présentations', item.presentations.map((p) => el('li', {}, [
+    el('h3', {}, 'Posologie'), vueRcp(item, officiel),
+    section('Présentations, prix et remboursement', item.presentations.map((p) => el('li', {}, [
       p.libelle, `CIP ${p.cip13 || p.cip7}`, p.prix && euros(p.prix), p.taux && `remboursé ${p.taux}`,
       !/^déclaration de commercialisation$/i.test(p.etat) && p.etat,
     ].filter(Boolean).join(' · ')))),
-    ...bloc('Prescription et délivrance', item.conditions.map((c) => el('li', {}, c))),
-    ...bloc(`Même groupe générique, commercialisés (${eq.length})`, eq.map((m) => {
+    section(`Même groupe générique, commercialisés (${eq.length})`, eq.map((m) => {
       const li = el('li', {}, m.nom);
       for (const b of badges(m)) li.append(' ', b);
       return li;
     })),
-  );
-  if (!item.inconnu) {
-    div.append(el('h3', {}, 'Informations'), el('ul', {},
+    item.inconnu ? null : section('Composition, prescription et autres informations', [
+      ...item.substances.map(([nom, dose]) => el('li', {}, `Substance : ${dose ? `${nom}, ${dose}` : nom}`)),
+      ...item.conditions.map((c) => el('li', {}, `Prescription et délivrance : ${c}`)),
       item.voies.length ? el('li', {}, `Voie : ${item.voies.join(', ')}`) : null,
-      item.titulaire && el('li', {}, `Titulaire : ${item.titulaire}`),
+      item.titulaire ? el('li', {}, `Titulaire : ${item.titulaire}`) : null,
       el('li', {}, [item.amm, item.etat].filter(Boolean).join(' · ')),
       item.surveillance ? el('li', {}, 'Surveillance renforcée (▼)') : null,
-      el('li', {}, `CIS ${item.cis} · `, officiel(item.cis, 'Fiche officielle et notice'))));
-  }
-  div.append(titreRcp, rcp(item));
-  return div;
+      el('li', {}, `CIS ${item.cis} · `, officiel(item.cis, 'Fiche officielle et notice')),
+    ].filter(Boolean)),
+    boutonOrdonnance(item));
 }
 
 // L'ordonnance vit dans l'onglet du navigateur : rien n'est envoyé, et tout s'efface à sa fermeture.
@@ -474,7 +419,10 @@ function carte(item) {
     el('span', { className: 'badges' }, ...badges(item)),
     el('span', { className: 'sous' }, sous)));
   details.addEventListener('toggle', () => {
-    if (details.open && details.children.length === 1) details.append(fiche(item));
+    if (!details.open) return;
+    if (details.children.length === 1) details.append(fiche(item));
+    // Sur téléphone, l'en-tête occupe la moitié de l'écran : on remonte la fiche pour que la posologie soit visible.
+    if (details.getBoundingClientRect().top > innerHeight * 0.35) details.scrollIntoView({ block: 'start' });
   });
   return el('li', {}, details);
 }
