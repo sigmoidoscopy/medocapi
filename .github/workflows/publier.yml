@@ -73,11 +73,14 @@ jobs:
           key: rcp-${{ github.run_id }}
           restore-keys: rcp-
       - run: npm run rcp
-      # Rubriques 4.2 à 4.6 des RCP européens (PDF). Un échec n'empêche pas la publication :
+      # Rubriques 4.1 à 4.6 des RCP européens (PDF). Un échec n'empêche pas la publication :
       # le site signale les médicaments dont le RCP n'est pas lisible.
       - run: |
           command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
           npm run ema
+        continue-on-error: true
+      # Recherche par indication. Sans ce fichier, le site le signale et la recherche par nom fonctionne.
+      - run: npm run indications
         continue-on-error: true
       - uses: actions/cache/save@v4
         with:

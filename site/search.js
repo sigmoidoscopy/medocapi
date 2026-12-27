@@ -65,6 +65,18 @@ export function search(items, text) {
     .map((r) => r.item);
 }
 
+const texteDe = (item) => ` ${item.nomNorm} ${item.subNorm}`.replace(/[^a-z0-9.]+/g, ' ');
+const motsDe = (text) => normalize(text).split(/[^a-z0-9.]+/).filter(Boolean);
+
+/** Vrai si chaque mot cherché commence un mot du nom ou des substances, ou si la recherche est un code. */
+export const parMotEntier = (item, text) => /^[\d\s]+$/.test(text) || motsDe(text).every((m) => texteDe(item).includes(` ${m}`));
+
+/** Vrai si un des médicaments porte un nom, ou une substance, qui commence par le texte cherché. */
+export function debutDeNom(items, text) {
+  const debut = motsDe(text).join(' ');
+  return items.some((i) => [i.nomNorm, ...i.substances.map(([nom]) => normalize(nom))].some((n) => n.replace(/[^a-z0-9.]+/g, ' ').startsWith(debut)));
+}
+
 export const avecStatut = (items, statut) => items.filter((i) => i.dispos.some((d) => d.statut === statut));
 
 /** Autres spécialités commercialisées des mêmes groupes génériques. */

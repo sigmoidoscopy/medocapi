@@ -57,7 +57,7 @@ const INDICATIONS = /^4\.1\.?INDICATION/;
 const TITRES_PARTIES = [/^4\.2\.?POSOLOGIE/, /^4\.3\.?CONTRE/, /^4\.4\.?MISES?ENGARDE/, /^4\.5\.?INTERACTION/];
 
 /**
- * Rubriques 4.2 à 4.4 et 4.6 (fonction rénale, grossesse et allaitement), avec leur mise en page. Le PDF contient un RCP par dosage
+ * Rubriques 4.1 à 4.4 et 4.6 (indications, fonction rénale, grossesse et allaitement), avec leur mise en page. Le PDF contient un RCP par dosage
  * ou par forme, et la posologie peut y différer : chacun est gardé, les textes identiques sont regroupés.
  */
 export function lireParties(texte) {
@@ -81,6 +81,9 @@ function decouper(lignes, titres, debuts, nommer) {
     const nom = !nommer ? '' : rcp.slice(1, fin < 0 ? 4 : fin).map((l) => l.trim()).filter(Boolean).join(' ; ');
     const extraire = (de, a) => rcp.slice(de + 1, a).join('\n').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
     const rubriques = Object.fromEntries(['4.2', '4.3', '4.4'].map((id, i) => [id, extraire(bornes[i], bornes[i + 1])]));
+    // Seule la recherche par indication lit la rubrique 4.1 : introuvable, elle n'empêche pas de garder les autres.
+    const indications = titresRcp.findIndex((t) => INDICATIONS.test(t));
+    rubriques['4.1'] = indications >= 0 && indications < bornes[0] ? extraire(indications, bornes[0]) : '';
     // Vide si la rubrique est introuvable : le site la signale alors comme non lue.
     const [de, a] = [/^4\.6\.?(FERTILITE|FECONDITE|GROSSESSE)/, /^4\.7\.?EFFET/]
       .map((m) => titresRcp.findIndex((t, i) => i > bornes[3] && m.test(t)));
