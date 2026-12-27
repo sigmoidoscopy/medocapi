@@ -1,6 +1,6 @@
 # Medocapi, recherche de médicaments
 
-Site web pour chercher un médicament (nom, substance active, code CIP ou CIS) et consulter
+Site web pour chercher un médicament (nom, substance active, indication, code CIP ou CIS) et consulter
 les spécialités en rupture, en tension, arrêtées ou remises à disposition.
 Il s'ouvre dans un navigateur, sans installation ni compte.
 
@@ -24,6 +24,19 @@ les suivantes prennent les nouveautés et rafraîchissent les 1500 plus anciens,
 complet en cinq jours environ. Les symboles de la police Word « Symbol » (≥, ≤, µ…) sont
 convertis à l'affichage, voir `site/rcp.js`.
 
+## Recherche par indication
+
+La recherche principale accepte aussi une indication (« otite externe », « zona », « HTA »…). `npm run indications` rassemble la rubrique 4.1
+et la classe (code ATC) de tous les RCP téléchargés dans `site/data/indications.json`. Il y a deux niveaux de réponse :
+
+- **Situations préparées** (`site/situations.js`) : une vingtaine de situations courantes, où les médicaments sont rangés par choix pratique, par exemple
+  tympan fermé ou ouvert pour l'otite externe. Le fichier ne contient que des règles de tri et des notes ; les spécialités viennent des données du jour. Pour les infections,
+  l'ordre et les durées viennent des fiches HAS, dont le lien est affiché. **Ces notes sont tenues à la main : les relire quand la HAS met à jour une fiche.**
+- **Toute autre indication** : les médicaments dont la rubrique 4.1 contient les mots cherchés, groupés par classe. Une phrase négative
+  (« ne doit pas être utilisé », « aucune étude ») ou qui cite la maladie comme facteur de risque ne compte pas. La phrase retenue est citée.
+
+L'homéopathie est écartée. Un groupe préparé devenu vide est signalé dans le journal de publication. La logique est dans `site/indications.js`, l'affichage dans `site/vue-indications.js`.
+
 ## Analyse d'ordonnance et interactions
 
 L'onglet « Analyse d'ordonnance » compare les médicaments deux à deux avec le
@@ -44,7 +57,7 @@ la classe reste sans couleur : il vise souvent un seul de ses membres.
 classe (IPP, AINS, statines, benzodiazépines…). Les classes viennent du thésaurus, complétées par une liste tenue à la main.
 Quand le RCP d'une spécialité n'est pas lisible, celui d'une spécialité de mêmes substances est utilisé, et nommé.
 
-`npm run ema` (avec `pdftotext`) lit les PDF des RCP européens et garde les rubriques 4.2 à 4.6 dans `site/rcp/ema/`,
+`npm run ema` (avec `pdftotext`) lit les PDF des RCP européens et garde les rubriques 4.1 à 4.6 dans `site/rcp/ema/`,
 en rafraîchissant les 150 plus anciens à chaque exécution. La logique est dans `site/interactions-rcp.js`.
 
 Le thésaurus n'existe qu'en PDF. Ses données sont extraites une fois dans `site/interactions.json`,
@@ -114,6 +127,7 @@ Avec Node.js 22 ou plus :
 npm run data
 RCP_MAX=50 npm run rcp   # quelques RCP suffisent pour un essai
 npm run ema
+npm run indications
 npx serve site
 ```
 

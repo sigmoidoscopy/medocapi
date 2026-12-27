@@ -4,7 +4,8 @@ import { citations, lireRcp, niveauRcp, signature, termes } from './interactions
 import { AVIS, PREUVES, complementDanois, preparerDanemark } from './danemark.js';
 import { NIVEAUX, preparer, substanceCommune, verifier, voieLocale } from './interactions.js';
 import { avertissementGrossesse, avertissementRein, brancherClairance, fichePassages } from './vue-passages.js';
-import { STATUTS, avecStatut, buildIndex, equivalents, estCommercialise, search } from './search.js';
+import { accueil, chargerIndications, indicationsAbsentes, vueIndications } from './vue-indications.js';
+import { STATUTS, avecStatut, buildIndex, debutDeNom, equivalents, estCommercialise, parMotEntier, search } from './search.js';
 
 const PAGE = 50;
 const ONGLETS = ['recherche', 'rupture', 'ordonnance', 'rein', 'grossesse'];
@@ -474,25 +475,34 @@ function render() {
   $('ordonnance').hidden = state.onglet !== 'ordonnance';
   $('rein').hidden = !rein;
   $('grossesse').hidden = !grossesse;
-  $('q-label').textContent = prescrire ? 'Ajouter un médicament : nom, substance active ou code' : rupture ? 'Filtrer la liste par nom, substance active ou code' : 'Nom, substance active ou code CIP / CIS';
+  $('q-label').textContent = prescrire ? 'Ajouter un médicament : nom, substance active ou code' : rupture ? 'Filtrer la liste par nom, substance active ou code' : 'Nom, substance active, indication ou code CIP / CIS';
   if (!index) return;
 
   let trouves = [];
   let resume;
+  let indications = [];
   if (rupture) {
     for (const b of $('filtres-rupture').children) b.setAttribute('aria-pressed', String(Number(b.dataset.statut) === state.statut));
     trouves = search(avecStatut(index.items, state.statut), q);
     resume = `${pluriel(trouves.length, 'spécialité', 'spécialités')} : ${STATUTS[state.statut].long.toLowerCase()}`;
   } else if (q.length < 2) {
-    resume = prescrire ? '' : `Tapez au moins 2 caractères pour chercher parmi ${pluriel(index.items.length, 'spécialité', 'spécialités')}.`;
+    if (!prescrire && !q) indications = accueil((nom) => { $('q').value = nom; saisie(); });
+    resume = prescrire ? '' : `Tapez au moins 2 caractères d'un nom ou d'une indication pour chercher parmi ${pluriel(index.items.length, 'spécialité', 'spécialités')}.`;
   } else {
-    const tous = search(index.items, q);
+    let tous = search(index.items, q);
+    if (!prescrire) {
+      indications = vueIndications(q, debutDeNom(tous, q));
+      // « HTA » ne doit pas proposer « naphtaline » quand l'indication répond déjà.
+      if (indications.length) tous = tous.filter((m) => parMotEntier(m, q));
+    }
     trouves = prescrire || $('commercialises').checked ? tous.filter((m) => estCommercialise(m) || m.dispos.length) : tous;
     const masques = tous.length - trouves.length;
-    resume = pluriel(trouves.length, 'résultat', 'résultats')
-      + (masques ? `, ${pluriel(masques, 'non commercialisé masqué', 'non commercialisés masqués')}` : '');
+    resume = pluriel(trouves.length, 'résultat', 'résultats') + (indications.length ? ' par nom' : '')
+      + (masques ? `, ${pluriel(masques, 'non commercialisé masqué', 'non commercialisés masqués')}` : '')
+      + (!prescrire && indicationsAbsentes() ? '. La recherche par indication n\'a pas pu être chargée.' : '');
   }
   $('resume').textContent = resume;
+  $('indications').replaceChildren(...indications);
   $('resultats').replaceChildren(...trouves.slice(0, state.limite).map(prescrire ? suggestion : carte));
   if (rein) $('rein-liste').replaceChildren(...vuePassages('rein', 'la fonction rénale'));
   else if (grossesse) $('grossesse').replaceChildren(avertissementGrossesse(), ...vuePassages('grossesse', 'la grossesse et l\'allaitement'));
@@ -585,6 +595,7 @@ try {
   compterOrdonnance();
   chargerThesaurus();
   chargerDanemark();
+  chargerIndications(index, carte).then(() => { if (state.onglet === 'recherche') render(); });
 } catch (err) {
   console.error(err);
   $('resume').textContent = '';

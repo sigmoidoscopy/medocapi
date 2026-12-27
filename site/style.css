@@ -112,3 +112,20 @@ footer{color:var(--mute);font-size:14px;padding-block:8px 32px}
 .non-trouve{color:var(--mute)}
 .non-lu{color:var(--rupture)}
 .crat a{display:inline-block;font-weight:600;padding:8px 14px;margin:4px 6px 4px 0;border:1px solid var(--line);border-radius:8px}
+#indications h3,#indications h4{margin:0;font-size:17px}
+.repli{border:1px solid var(--line);border-radius:10px;padding:0 16px;margin:10px 0}
+.repli>summary{display:list-item;list-style:disclosure-closed inside;padding:12px 0}
+.repli[open]>summary{list-style-type:disclosure-open}
+.repli>summary>*{display:inline}
+.repli .repli{border-style:dashed}
+.repli>:last-child:not(summary){margin-bottom:14px}
+.groupes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:12px;margin:8px 0 12px;align-items:start}
+.groupe{border:1px solid var(--line);border-top:4px solid var(--head);border-radius:8px;padding:10px 14px 4px}
+.groupe .note{margin:4px 0}
+.groupe>ul{list-style:none;margin:6px 0 0;padding:0}
+.groupe>ul>li,.specialites>li{border-top:1px solid var(--line)}
+.groupe>ul>li>details>summary{padding:9px 0}
+.groupe:has(details[open]){grid-column:1/-1}
+.cite{border-left:3px solid var(--line);padding-left:12px;margin:4px 0 8px;font-size:15px}
+.specialites{list-style:none;margin:0;padding-left:14px}
+.situations{display:flex;flex-wrap:wrap;gap:8px}
