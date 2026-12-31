@@ -7,6 +7,7 @@
     "rcp": "node scripts/fetch-rcp.mjs",
     "ema": "node scripts/fetch-ema.mjs",
     "indications": "node scripts/build-indications.mjs",
+    "pediatrie": "node scripts/verifier-pediatrie.mjs",
     "test": "node --test"
   },
   "engines": { "node": ">=22" }

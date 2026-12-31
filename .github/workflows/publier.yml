@@ -82,6 +82,9 @@ jobs:
       # Recherche par indication. Sans ce fichier, le site le signale et la recherche par nom fonctionne.
       - run: npm run indications
         continue-on-error: true
+      # Signale les posologies de l'enfant dont le RCP a changé. Le site masque de lui-même la dose concernée.
+      - run: npm run pediatrie
+        continue-on-error: true
       - uses: actions/cache/save@v4
         with:
           path: site/rcp

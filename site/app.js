@@ -7,10 +7,11 @@ import { repli, vueRcp } from './vue-rcp.js';
 import { avertissementGrossesse, avertissementRein, brancherClairance, fichePassages } from './vue-passages.js';
 import { estIndication } from './indications.js';
 import { accueil, chargerIndications, indicationsAbsentes, vueIndications } from './vue-indications.js';
+import { brancherPediatrie } from './vue-pediatrie.js';
 import { STATUTS, avecStatut, buildIndex, debutDeNom, equivalents, estCommercialise, parMotEntier, search } from './search.js';
 
 const PAGE = 50;
-const ONGLETS = ['recherche', 'rupture', 'ordonnance', 'rein', 'grossesse'];
+const ONGLETS = ['recherche', 'rupture', 'ordonnance', 'rein', 'grossesse', 'pediatrie'];
 const $ = (id) => document.getElementById(id);
 const state = { onglet: 'recherche', statut: 1, limite: PAGE, vue: null }; // vue : « nom » ou « indication » si elle a été choisie, null sinon
 let index;
@@ -437,13 +438,15 @@ function render() {
   }
   const rein = state.onglet === 'rein';
   const grossesse = state.onglet === 'grossesse';
+  const pediatrie = state.onglet === 'pediatrie';
   const prescrire = rein || grossesse || state.onglet === 'ordonnance';
   $('filtres-rupture').hidden = !rupture;
-  $('filtres-recherche').hidden = rupture || prescrire;
+  $('filtres-recherche').hidden = rupture || prescrire || pediatrie;
   $('ordonnance').hidden = state.onglet !== 'ordonnance';
   $('rein').hidden = !rein;
   $('grossesse').hidden = !grossesse;
-  $('q-label').textContent = prescrire ? 'Ajouter un médicament : nom, substance active ou code' : rupture ? 'Filtrer la liste par nom, substance active ou code' : 'Nom, substance active, indication ou code CIP / CIS';
+  $('pediatrie').hidden = !pediatrie;
+  $('q-label').textContent = pediatrie ? 'Médicament, besoin ou question : « nourrisson de 9 mois, 8,5 kg, quel antiémétique ? »' : prescrire ? 'Ajouter un médicament : nom, substance active ou code' : rupture ? 'Filtrer la liste par nom, substance active ou code' : 'Nom, substance active, indication ou code CIP / CIS';
   if (!index) return;
 
   let trouves = [];
@@ -454,6 +457,11 @@ function render() {
     for (const b of $('filtres-rupture').children) b.setAttribute('aria-pressed', String(Number(b.dataset.statut) === state.statut));
     trouves = search(avecStatut(index.items, state.statut), q);
     resume = `${pluriel(trouves.length, 'spécialité', 'spécialités')} : ${STATUTS[state.statut].long.toLowerCase()}`;
+  } else if (pediatrie) {
+    // Sans calcul préparé, on propose les spécialités : leur fiche s'ouvre sur la posologie du RCP.
+    const autres = rendrePediatrie(q);
+    trouves = autres.length > 1 ? search(index.items, autres).filter((m) => estCommercialise(m) || m.dispos.length) : [];
+    resume = autres.length > 1 ? pluriel(trouves.length, 'spécialité', 'spécialités') : '';
   } else if (q.length < 2) {
     if (!prescrire && !q) indications = accueil((nom) => { $('q').value = nom; saisie(); });
     resume = prescrire ? '' : `Tapez au moins 2 caractères d'un nom ou d'une indication pour chercher parmi ${pluriel(index.items.length, 'spécialité', 'spécialités')}.`;
@@ -502,8 +510,10 @@ function saisie() {
   state.limite = PAGE;
   const q = $('q').value.trim();
   if (!q) state.vue = null;
+  // En pédiatrie, la question peut décrire un enfant : elle ne va pas dans l'adresse ni dans l'historique.
+  const suite = q && state.onglet !== 'pediatrie' ? `/${encodeURIComponent(q)}` : '';
   try {
-    history.replaceState(null, '', `#${state.onglet}${q ? `/${encodeURIComponent(q)}` : ''}`);
+    history.replaceState(null, '', `#${state.onglet}${suite}`);
   } catch { /* adresse non modifiable dans certains cadres */ }
   render();
 }
@@ -535,6 +545,9 @@ async function chargerDanemark() {
   if (state.onglet === 'ordonnance') render();
 }
 
+const rendrePediatrie = brancherPediatrie($('enfant'), $('pediatrie-reponse'), {
+  items: () => index?.items ?? [], carte, officiel, saisir: (texte) => { $('q').value = texte; saisie(); },
+});
 $('rein-avis').replaceChildren(avertissementRein());
 brancherClairance($('clairance'), $('clairance-resultat'), () => { if (state.onglet === 'rein') render(); });
 
