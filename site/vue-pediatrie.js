@@ -76,7 +76,7 @@ function vueSchema(med, s, enfant, officiel) {
   corps.append(...[s.intervalle && el('p', {}, `${s.intervalle[0].toUpperCase()}${s.intervalle.slice(1)}.`), s.duree && el('p', {}, `Durée : ${s.duree[0].toLowerCase()}${s.duree.slice(1)}`),
     s.note && el('p', { className: 'note' }, s.note), s.limite && el('p', { className: 'note' }, `Choix du site : ${s.limite}`)].filter(Boolean));
   zone.append(corps);
-  if (s.source) zone.append(el('p', { className: 'note' }, 'Source : ', externe(s.source), '. Fiche saisie à la main, à relire quand la HAS la modifie.'));
+  if (s.source) zone.append(el('p', { className: 'note' }, 'Source : ', externe(s.source), '. Saisie à la main, à relire à chaque mise à jour.'));
   if (s.ref) {
     const etat = el('span', {}, ' Vérification du RCP en cours…');
     zone.append(el('p', { className: 'cite' }, `« ${s.ref.phrase} » `, officiel(s.ref.cis, 'RCP officiel'), etat));

@@ -133,7 +133,9 @@ La question est lue par des règles, dans le navigateur ; elle n'est ni envoyée
 Les posologies sont **tenues à la main** dans `site/pediatrie-donnees.js`, d'après la rubrique 4.2 des RCP, et les fiches HAS pour l'otite et l'angine
 (lues par des reprises de l'AFPA et de l'Ordre des pharmaciens, car le site de la HAS refuse la lecture automatique).
 Chaque schéma cite la phrase de son RCP. Si elle n'y figure plus, le site masque la dose, et `npm run pediatrie` le signale dans le journal de publication.
-Cette protection ne couvre pas les fiches HAS : **les relire à chaque mise à jour**. Les bornes choisies par le site, faute de précision dans le RCP, sont affichées « Choix du site ».
+Le référentiel en ligne du Collège national des pédiatres universitaires (pedia-univ.fr) fonde les doses de la pneumonie, de la sinusite et du salbutamol en crise ; les points clés de la SP2A, la prednisolone en crise.
+Contrôle du 31/12/2026 : l'édition 2023 du Pilly étudiant n'est pas lisible automatiquement, et l'édition 2020 donne des durées, mais renvoie au Collège pour l'enfant.
+Cette protection ne couvre ni les fiches HAS, ni le Collège, ni la SP2A : **les relire à chaque mise à jour**. Les bornes choisies par le site, faute de précision dans le RCP, sont affichées « Choix du site ».
 Quantités arrondies vers le bas, dose refusée hors de la fourchette, aucun calcul si le poids est invraisemblable pour l'âge.
 Le calcul est dans `site/pediatrie.js`, l'affichage dans `site/vue-pediatrie.js`.
 

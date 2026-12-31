@@ -7,7 +7,7 @@ const med = (id) => MEDICAMENTS.find((m) => m.id === id);
 const ids = (liste) => liste.map((x) => x.med.id);
 
 test('amoxicilline à 90 mg/kg/j en 3 prises : la formule demandée par Thomas', () => {
-  const s = med('amoxicilline').schemas.find((x) => !x.pour);
+  const s = med('amoxicilline').schemas.find((x) => x.titre.startsWith('Autres infections'));
   const c = calculer(s, 10);
   assert.deepEqual([c.dose, c.prises, c.jour, c.prise], [90, 3, 900, 300]);
   assert.equal(quantite(med('amoxicilline').formes[1], c.prise, { age: 12, poids: 10 }).texte, '6 mL');
@@ -63,7 +63,7 @@ test('bornes d\'âge et de poids', () => {
   assert.equal(ok('domperidone', 144, 34), 0);
   assert.equal(ok('domperidone', 144, 35), 1);
   assert.equal(ok('amoxicilline', 30, 13, 'angine'), 0);
-  assert.equal(ok('amoxicilline', 150, 39.95), 3);
+  assert.equal(ok('amoxicilline', 150, 39.95), 5);
   assert.equal(ok('amoxicilline', 150, 40), 0);
   assert.equal(ok('metopimazine', 40, 15), 1);
   assert.equal(ok('metopimazine', 40, 15.1), 1);
@@ -103,4 +103,19 @@ test('poids invraisemblable et phrase de RCP modifiée', () => {
   assert.ok(!poidsPlausible(9, 85) && !poidsPlausible(108, 8.5));
   assert.ok(phrasePresente('Dose : 20 à 30 mg/kg/jour, l’enfant', "20 à 30 mg/kg/jour, l'enfant"));
   assert.ok(!phrasePresente('20 à 40 mg/kg/jour', '20 à 30 mg/kg/jour'));
+});
+
+test('doses croisées avec le Collège de pédiatrie et la SP2A', () => {
+  const m = (id) => MEDICAMENTS.find((x) => x.id === id);
+  const titres = (id, age, poids, besoin) => evaluer(m(id), { age, poids }, besoin).schemas.map((s) => s.texte ?? s.titre);
+  assert.match(titres('salbutamol', 48, 16, 'asthme')[0], /^2 à 6 bouffées/);
+  assert.match(titres('salbutamol', 72, 20, 'asthme')[0], /^4 à 10 bouffées/);
+  assert.match(titres('salbutamol-neb', 48, 16, 'asthme')[0], /2,5 mg/);
+  assert.match(titres('salbutamol-neb', 48, 16.5, 'asthme')[0], /5 mg/);
+  // Pneumonie : 90 × 12 ÷ 3 = 360 mg.
+  assert.equal(calculer(evaluer(m('amoxicilline'), { age: 24, poids: 12 }, 'antibiotique').schemas[0], 12).prise, 360);
+  const [crise, ...autres] = evaluer(m('prednisolone'), { age: 120, poids: 30 }, 'asthme').schemas;
+  assert.equal(autres.length, 0);
+  assert.equal(calculer(crise, 30, { dose: 2 }).jour, 40);
+  assert.deepEqual(titres('prednisolone', 120, 30, 'corticoide'), ['Traitement d\'attaque, fourchette du RCP']);
 });
