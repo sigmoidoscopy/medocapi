@@ -7,6 +7,8 @@
 //   maxJour et maxPrise dans la même unité. Ou texte : dose fixe, sans calcul.
 // pour : besoins auxquels ce schéma est réservé.
 // Formes : motif (sur le nom sans accents) et contenance : parMl, ou unite avec contient et pas (fraction possible).
+// autres : ce que disent d'autres sources en désaccord, avec leur lien (source) ou leur RCP (cis). Texte, ou dose calculée comme celle d'un schéma ;
+//   age et poids limitent l'affichage aux enfants pour qui la réponse diffère.
 // limite : borne choisie par le site, plus prudente que le RCP ou absente du RCP. Elle est affichée comme telle.
 
 const ANS = 12;
@@ -18,11 +20,22 @@ const CNPU_ASTHME = CNPU('asthme', 'pneumologie-cardiologie/asthme');
 const CNPU_PNEUMONIE = CNPU('pneumonies aiguës', 'pneumologie-cardiologie/pneumonies-aigues-communautaires');
 const CNPU_SINUSITE = CNPU('sinusites', 'infectiologie/sinusites');
 const SP2A_CRISE = { nom: 'SP2A, crise d\'asthme de l\'enfant, points clés 2023', lien: 'https://www.sp2a.fr/wp-content/uploads/2023/05/GA-MARGUET-C-9H15.pdf' };
+const SFP_CRISE = { nom: 'Société française de pédiatrie, crise d\'asthme de 6 à 12 ans, 2025', lien: 'https://pap-pediatrie.fr/download-article/mlf9' };
+const GPIP = { nom: 'GPIP, guide d\'antibiothérapie 2023', lien: 'https://www.infectiologie.com/UserFiles/File/spilf/recos/guide-antibiotherapie-gpip-2023.pdf' };
+const CRATB = { nom: 'CRAtb Île-de-France, antibiotiques de l\'enfant en ville, octobre 2024', lien: 'https://www.gilar.org/UserFiles/File/guides/reco-ped-cratb-v4-v1publiees.pdf' };
+const PILLY_OMA = { nom: 'Pilly étudiant 2020, otites', lien: 'https://www.infectiologie.com/UserFiles/File/pilly-etudiant/ecn-2020-150-web.pdf' };
+const CNPU_DOULEUR = CNPU('douleur', 'enfant-vulnerable-genetique/douleur-lenfant-evaluation-traitement-antalgiques');
+const CNPU_ERUPTIONS = CNPU('éruptions fébriles', 'infectiologie/eruptions-febriles');
+const CNPU_DIARRHEE = CNPU('diarrhée aiguë', 'infectiologie/diarrhee-aigue');
+const CNPU_URINES = CNPU('infections urinaires', 'infectiologie/infections-urinaires');
+const DUREE_PILLY = { source: PILLY_OMA, age: [0, 2 * ANS], texte: '8 jours avant 2 ans, au lieu de 10. Édition plus ancienne que la fiche HAS.' };
 const DUREE_OMA = 'De 3 mois à 2 ans : 10 jours. Après 2 ans : 5 jours, 10 si otorrhée ou otites récidivantes.';
-const OMA = { titre: 'Otite moyenne aiguë purulente', pour: ['otite'], age: [3, TOUJOURS], poidsMax: 39.9, duree: DUREE_OMA, source: HAS_OMA, prises: [2] };
+const OMA = { titre: 'Otite moyenne aiguë purulente', pour: ['otite'], age: [3, TOUJOURS], poidsMax: 39.9, duree: DUREE_OMA, source: HAS_OMA, prises: [2], autres: [DUREE_PILLY] };
 const ANGINE = { titre: 'Angine, test rapide positif', pour: ['angine'], age: [3 * ANS, TOUJOURS], poidsMax: 39.9, source: HAS_ANGINE, prises: [2] };
-const GINGIVO = 'Gingivostomatite : le Collège de pédiatrie conseille 7 jours, en commençant dans les 3 premiers jours.';
-const VARICELLE = 'Dose du RCP, mais le Collège de pédiatrie ne retient pas l\'aciclovir par la bouche dans la varicelle simple.';
+const GINGIVO = [{ source: CNPU_ERUPTIONS, texte: 'gingivostomatite : 7 jours au lieu de 5, en commençant dans les 3 premiers jours.' }];
+const VARICELLE = [{ source: CNPU_ERUPTIONS, texte: 'pas d\'aciclovir par la bouche dans la varicelle simple de l\'enfant.' }];
+const BOUFFEES = [{ source: SP2A_CRISE, texte: '4 bouffées toutes les 15 à 20 minutes, ou 1 bouffée pour 2 kg sans dépasser 15.' }, { cis: '63883282', texte: '1 à 2 bouffées, à renouveler quelques minutes plus tard si besoin.' }];
+const RECTAL = [{ source: CNPU_DOULEUR, texte: 'voie rectale déconseillée, car l\'absorption est faible et imprévisible ; préférer la voie orale.' }];
 const LIMITE_3M = 'Avant 3 mois, pas de calcul ici : avis spécialisé.';
 const LIMITE_40 = 'À partir de 40 kg : posologie de l\'adulte, à lire dans le RCP.';
 
@@ -30,7 +43,7 @@ export const BESOINS = [
   { id: 'douleur-fievre', nom: 'Douleur, fièvre', synonymes: ['antalgique', 'antipyretique', 'fievre', 'douleur', 'antidouleur', 'ains', 'anti inflammatoire'] },
   { id: 'vomissements', nom: 'Nausées, vomissements', synonymes: ['antiemetique', 'anti emetique', 'antivomitif', 'vomissement', 'nausee', 'vomit'],
     note: 'La réhydratation orale passe avant l\'antiémétique, surtout chez le nourrisson. Selon la HAS, il ne se justifie que si les vomissements exposent à des complications graves ou très gênantes. Le Collège de pédiatrie ne les recommande pas dans la gastro-entérite aiguë.',
-    lien: { nom: 'Position de la HAS, résumée par Vidal', lien: 'https://www.vidal.fr/actualites/29971-antiemetiques-actualisation-de-la-strategie-therapeutique-par-la-has.html' } },
+    lien: [{ nom: 'Position de la HAS, résumée par Vidal', lien: 'https://www.vidal.fr/actualites/29971-antiemetiques-actualisation-de-la-strategie-therapeutique-par-la-has.html' }, CNPU_DIARRHEE] },
   { id: 'transports', nom: 'Mal des transports', synonymes: ['mal des transports', 'transport', 'voiture'] },
   { id: 'diarrhee', nom: 'Diarrhée', synonymes: ['antidiarrheique', 'anti diarrheique', 'diarrhee', 'gastro enterite', 'gastroenterite', 'gastro'], note: 'Le traitement de base est la réhydratation orale : ces médicaments viennent en complément.' },
   { id: 'constipation', nom: 'Constipation', synonymes: ['laxatif', 'constipation', 'constipe'] },
@@ -64,18 +77,18 @@ export const MEDICAMENTS = [
         ref: { cis: '66731536', phrase: 'Posologie recommandée : environ 60 mg/kg/jour à répartir en plusieurs prises sans dépasser les doses maximales indiquées dans le tableau' } }],
     formes: [{ nom: 'Suspension 2,4 % (24 mg/mL)', motif: /paracetamol.* 2\.4 (pour cent|%)|doliprane 2\.4/, parMl: 24, poidsMax: 26, seringue: 'Seringue graduée en kg : tirer jusqu\'au poids de l\'enfant.' }] },
   { id: 'paracetamol-suppo', nom: 'Paracétamol, suppositoire', besoins: ['douleur-fievre'], synonymes: ['paracetamol', 'doliprane', 'suppositoire'], unite: 'mg',
-    attention: 'Le Collège de pédiatrie déconseille la voie rectale (absorption faible et imprévisible) : préférer la voie orale. Pas en cas de diarrhée. Compter tout le paracétamol déjà donné.',
+    attention: 'Pas en cas de diarrhée. Compter tout le paracétamol déjà donné.',
     schemas: [
-      { poidsMin: 3, poidsMax: 4.9, texte: '½ suppositoire à 100 mg (50 mg), à renouveler après 6 heures si besoin, 4 fois par jour au plus.', ref: { cis: '66057393', phrase: 'la posologie est de 50 mg, soit un demi-suppositoire à 100 mg, à renouveler si besoin au bout de 6 heures' }, limite: 'Le RCP donne ½ suppositoire de 3 à 4 kg et 1 suppositoire de 5 à 8 kg.' },
-      { poidsMin: 5, poidsMax: 8, texte: '1 suppositoire à 100 mg, à renouveler après 6 heures si besoin, 4 fois par jour au plus.', ref: { cis: '66057393', phrase: 'Pour les nourrissons pesant 5 à 8 kg (environ 2 à 9 mois) : la posologie est d\'un suppositoire à 100 mg' } },
-      { poidsPlus: 8, poidsMax: 12, texte: '1 suppositoire à 150 mg, à renouveler après 6 heures si besoin, 4 fois par jour au plus.', ref: { cis: '60310861', phrase: 'La posologie est de 1 suppositoire à 150 mg, à renouveler si besoin au bout de 6 heures, sans dépasser 4 suppositoires par jour.' } },
-      { poidsPlus: 12, poidsMax: 16, texte: '1 suppositoire à 200 mg, à renouveler après 6 heures si besoin, 4 fois par jour au plus.', ref: { cis: '64361369', phrase: 'La posologie est de 1 suppositoire à 200 mg, à renouveler si besoin au bout de 6 heures, sans dépasser 4 suppositoires par jour.' } },
-      { poidsPlus: 16, poidsMax: 24, texte: '1 suppositoire à 300 mg, à renouveler après 6 heures si besoin, 4 fois par jour au plus.', ref: { cis: '67210479', phrase: 'La posologie est de 1 suppositoire à 300 mg, à renouveler si besoin au bout de 6 heures, sans dépasser 4 suppositoires par jour.' } }],
+      { poidsMin: 3, poidsMax: 4.9, autres: RECTAL, texte: '½ suppositoire à 100 mg (50 mg), à renouveler après 6 heures si besoin, 4 fois par jour au plus.', ref: { cis: '66057393', phrase: 'la posologie est de 50 mg, soit un demi-suppositoire à 100 mg, à renouveler si besoin au bout de 6 heures' }, limite: 'Le RCP donne ½ suppositoire de 3 à 4 kg et 1 suppositoire de 5 à 8 kg.' },
+      { poidsMin: 5, poidsMax: 8, autres: RECTAL, texte: '1 suppositoire à 100 mg, à renouveler après 6 heures si besoin, 4 fois par jour au plus.', ref: { cis: '66057393', phrase: 'Pour les nourrissons pesant 5 à 8 kg (environ 2 à 9 mois) : la posologie est d\'un suppositoire à 100 mg' } },
+      { poidsPlus: 8, poidsMax: 12, autres: RECTAL, texte: '1 suppositoire à 150 mg, à renouveler après 6 heures si besoin, 4 fois par jour au plus.', ref: { cis: '60310861', phrase: 'La posologie est de 1 suppositoire à 150 mg, à renouveler si besoin au bout de 6 heures, sans dépasser 4 suppositoires par jour.' } },
+      { poidsPlus: 12, poidsMax: 16, autres: RECTAL, texte: '1 suppositoire à 200 mg, à renouveler après 6 heures si besoin, 4 fois par jour au plus.', ref: { cis: '64361369', phrase: 'La posologie est de 1 suppositoire à 200 mg, à renouveler si besoin au bout de 6 heures, sans dépasser 4 suppositoires par jour.' } },
+      { poidsPlus: 16, poidsMax: 24, autres: RECTAL, texte: '1 suppositoire à 300 mg, à renouveler après 6 heures si besoin, 4 fois par jour au plus.', ref: { cis: '67210479', phrase: 'La posologie est de 1 suppositoire à 300 mg, à renouveler si besoin au bout de 6 heures, sans dépasser 4 suppositoires par jour.' } }],
     formes: [{ motif: /^(doliprane|efferalgan|paracetamol).*(100|150|200|300) mg.*suppositoire/ }] },
   { id: 'ibuprofene', nom: 'Ibuprofène', besoins: ['douleur-fievre'], synonymes: ['ibuprofene', 'advil', 'antarene', 'nurofen', 'ains'], unite: 'mg',
-    attention: 'Contre-indiqué en cas de varicelle selon le Collège de pédiatrie. L\'ANSM demande de privilégier le paracétamol, et de limiter l\'AINS à 3 jours pour la fièvre et 5 jours pour la douleur.',
-    lien: { nom: 'ANSM, AINS et infections graves', lien: 'https://ansm.sante.fr/actualites/anti-inflammatoires-non-steroidiens-ains-et-complications-infectieuses-graves' },
-    schemas: [{ age: [3, 12 * ANS + 1], poidsMax: 30, parJour: [20, 30, 30], prises: [3], intervalle: '8 heures entre deux prises', note: 'Le Collège de pédiatrie admet aussi 7,5 mg/kg toutes les 6 heures, soit la même dose par jour.',
+    attention: 'Varicelle : contre-indiqué pour le Collège de pédiatrie, à éviter pour le RCP. L\'ANSM demande de privilégier le paracétamol, et de limiter l\'AINS à 3 jours pour la fièvre et 5 jours pour la douleur.',
+    lien: [CNPU_ERUPTIONS, { nom: 'ANSM, AINS et infections graves', lien: 'https://ansm.sante.fr/actualites/anti-inflammatoires-non-steroidiens-ains-et-complications-infectieuses-graves' }],
+    schemas: [{ age: [3, 12 * ANS + 1], poidsMax: 30, parJour: [20, 30, 30], prises: [3], intervalle: '8 heures entre deux prises', autres: [{ source: CNPU_DOULEUR, parPrise: [7.5, 7.5, 7.5], prises: [4], texte: 'Ou 10 mg/kg toutes les 8 heures, comme ici.' }],
       ref: { cis: '62574938', phrase: 'La posologie usuelle est de 20 à 30 mg/kg/jour en 3 prises par jour (sans dépasser 30 mg/kg/jour).' } }],
     formes: [{ nom: 'Suspension 20 mg/mL', motif: /(ibuprofene|antarene|advil|nureflex|nurofen).* 20 mg\/ ?(1 )?ml/, parMl: 20, seringue: 'Seringue graduée en kg : une graduation égale au poids donne 10 mg/kg.' }] },
   { id: 'tramadol', nom: 'Tramadol en gouttes', besoins: ['douleur-fievre'], synonymes: ['tramadol', 'contramal', 'topalgic'], unite: 'mg', seulement: 'Douleur modérée à intense, pas pour la fièvre',
@@ -173,10 +186,10 @@ export const MEDICAMENTS = [
   { id: 'amoxicilline', nom: 'Amoxicilline', besoins: ['otite', 'angine', 'antibiotique'], synonymes: ['amoxicilline', 'clamoxyl', 'amox'], unite: 'mg',
     attention: 'Contre-indiquée si allergie aux pénicillines.',
     schemas: [
-      { ...OMA, parJour: [80, 80, 80], maxJour: 3000 },
+      { ...OMA, parJour: [80, 80, 80], maxJour: 3000, autres: [{ source: GPIP, parJour: [80, 100, 80], prises: [2], maxJour: 3000 }, DUREE_PILLY] },
       { ...ANGINE, parJour: [50, 50, 50], maxJour: 2000, duree: '6 jours.' },
-      { titre: 'Pneumonie sans signe de gravité', age: [3, TOUJOURS], poidsMax: 39.9, parJour: [80, 100, 90], prises: [3], maxJour: 3000, duree: '5 jours.', source: CNPU_PNEUMONIE, limite: `${LIMITE_3M} ${LIMITE_40}` },
-      { titre: 'Sinusite maxillaire aiguë', age: [3 * ANS, TOUJOURS], poidsMax: 39.9, parJour: [80, 80, 80], prises: [3, 2], maxJour: 3000, duree: '10 jours.', source: CNPU_SINUSITE, limite: `${LIMITE_40} Plafond de 3 g par jour repris de la HAS.` },
+      { titre: 'Pneumonie sans signe de gravité', age: [3, TOUJOURS], poidsMax: 39.9, parJour: [80, 100, 90], prises: [3], maxJour: 3000, duree: '5 jours.', source: CNPU_PNEUMONIE, autres: [{ source: GPIP, parJour: [80, 100, 80], prises: [2], maxJour: 3000 }], limite: `${LIMITE_3M} ${LIMITE_40}` },
+      { titre: 'Sinusite maxillaire aiguë', age: [3 * ANS, TOUJOURS], poidsMax: 39.9, parJour: [80, 80, 80], prises: [3, 2], maxJour: 3000, duree: '10 jours.', source: CNPU_SINUSITE, autres: [{ source: CRATB, parJour: [80, 100, 80], prises: [2], maxJour: 3000 }], limite: `${LIMITE_40} Plafond de 3 g par jour repris de la HAS.` },
       { titre: 'Autres infections, fourchette du RCP', age: [3, TOUJOURS], poidsMax: 39.9, parJour: [20, 90, 90], prises: [3, 2], maxJour: 3000, limite: `${LIMITE_3M} ${LIMITE_40} Plafond de 3 g par jour repris de la HAS.`,
         note: 'Le RCP réserve le schéma en 2 prises aux posologies les plus élevées. Cas particuliers (Lyme, typhoïde, endocardite) : voir le RCP.',
         ref: { cis: '66773446', phrase: '20 à 90 mg/kg/jour en plusieurs prises*.' } }],
@@ -197,13 +210,15 @@ export const MEDICAMENTS = [
     formes: [125, 250].map((n) => ({ nom: `Suspension ${n} mg/5 mL`, motif: new RegExp(`^(alfatil|cefaclor).* ${n} mg/5 ml`), parMl: n / 5 })) },
   { id: 'cefixime', nom: 'Céfixime', besoins: ['antibiotique'], synonymes: ['cefixime', 'oroken'], unite: 'mg', attention: 'Contre-indiqué si allergie aux céphalosporines.',
     schemas: [
+      { titre: 'Pyélonéphrite sans signe de gravité, avant 6 mois', age: [3, 6], parJour: [8, 8, 8], prises: [2], maxJour: 400, source: CRATB,
+        autres: [{ source: CNPU_URINES, texte: 'possible dès 3 mois sans signe de gravité, sans dose indiquée.' }, { cis: '66907450', texte: 'réservé à l\'enfant de plus de 6 mois, et dans la pyélonéphrite en relais d\'au moins 4 jours de traitement injectable.' }] },
       { age: [6, 12 * ANS], parJour: [8, 8, 8], prises: [2], maxJour: 400, limite: 'Plafond de 400 mg par jour : dose de l\'adulte.', ref: { cis: '66907450', phrase: 'est de 8 mg/kg/jour en deux administrations, à 12 heures d\'intervalle, soit 4 mg/kg et par prise.' } },
       { age: [12 * ANS, TOUJOURS], texte: '1 comprimé à 200 mg, 2 fois par jour.', ref: { cis: '67393849', phrase: 'est de 400 mg/j, en deux administrations, à 12 heures d\'intervalle.' } }],
-    formes: [{ nom: 'Nourrissons, 40 mg/5 mL', motif: /^(oroken|cefixime).* 40 mg\/5 ml/, parMl: 8, age: [6, 30] }, { nom: 'Enfants, 100 mg/5 mL', motif: /^(oroken|cefixime).* 100 mg\/5 ml/, parMl: 20, age: [30, 12 * ANS] }] },
+    formes: [{ nom: 'Nourrissons, 40 mg/5 mL', motif: /^(oroken|cefixime).* 40 mg\/5 ml/, parMl: 8, age: [3, 30] }, { nom: 'Enfants, 100 mg/5 mL', motif: /^(oroken|cefixime).* 100 mg\/5 ml/, parMl: 20, age: [30, 12 * ANS] }] },
   { id: 'cefpodoxime', nom: 'Cefpodoxime', besoins: ['otite', 'angine', 'antibiotique'], synonymes: ['cefpodoxime', 'orelox'], unite: 'mg', attention: 'Contre-indiqué si allergie aux céphalosporines. À prendre au cours du repas.', role: { otite: 'Si allergie aux pénicillines', angine: 'Si allergie aux pénicillines' },
     schemas: [
       { ...OMA, parJour: [8, 8, 8], maxJour: 400 },
-      { ...ANGINE, parJour: [8, 8, 8], maxJour: 200, duree: '5 jours.' },
+      { ...ANGINE, parJour: [8, 8, 8], maxJour: 200, duree: '5 jours.', autres: [{ source: GPIP, poidsPlus: 25, parJour: [8, 8, 8], prises: [2], maxJour: 400 }] },
       { titre: 'Autres infections, dose du RCP', age: [3, TOUJOURS], poidsMax: 39.9, parJour: [8, 8, 8], prises: [2], maxJour: 400, limite: `${LIMITE_3M} ${LIMITE_40}`, ref: { cis: '67932983', phrase: 'La posologie moyenne est de 8 mg/kg/jour, sans dépasser la dose adulte (200 mg/jour dans l’angine et 400 mg/jour dans les autres indications), répartis en 2 prises à 12 heures d’intervalle.' } }],
     formes: [{ nom: 'Suspension 40 mg/5 mL', motif: /^(orelox|cefpodoxime).* 40 mg\/5 ml/, parMl: 8, seringue: 'Seringue graduée en kg (5 à 25 kg) : tirer jusqu\'au poids de l\'enfant.' }] },
   { id: 'cefuroxime', nom: 'Céfuroxime', besoins: ['antibiotique'], synonymes: ['cefuroxime', 'zinnat'], unite: 'mg', attention: 'Contre-indiqué si allergie aux céphalosporines ou réaction sévère à une bêta-lactamine.',
@@ -212,13 +227,14 @@ export const MEDICAMENTS = [
     formes: [{ nom: 'Suspension 125 mg/5 mL', motif: /^(zinnat|cefuroxime).* 125 mg\/5 ml/, parMl: 25 }] },
   { id: 'clarithromycine', nom: 'Clarithromycine', besoins: ['angine', 'antibiotique'], synonymes: ['clarithromycine', 'zeclar'], unite: 'mg', attention: 'Macrolide : nombreuses interactions, risque de QT long.', role: { angine: 'Si contre-indication aux bêta-lactamines' },
     schemas: [
-      { ...ANGINE, age: [3 * ANS, 12 * ANS], parJour: [15, 15, 15], maxJour: 1000, duree: '5 jours.' },
+      { ...ANGINE, age: [3 * ANS, 12 * ANS], parJour: [15, 15, 15], maxJour: 1000, duree: '5 jours.',
+        autres: [{ source: GPIP, parJour: [30, 30, 30], prises: [2], maxJour: 500, texte: 'Valeur isolée : les autres sources donnent 15 mg/kg/jour.' }, { source: CRATB, poidsPlus: 33.3, parJour: [15, 15, 15], prises: [2], maxJour: 500 }] },
       { titre: 'Autres infections, dose du RCP', age: [6, 12 * ANS], parJour: [15, 15, 15], prises: [2], maxJour: 1000, duree: '5 à 10 jours.', limite: 'Âges limités à ceux des essais cités par le RCP (6 mois à 12 ans).', ref: { cis: '69875082', phrase: 'La posologie recommandée est de 15 mg/kg par jour, à répartir en 2 prises, jusqu\'à un maximum de 500 mg 2 fois par jour' } }],
     formes: [25, 50].map((n) => ({ nom: `Suspension ${n} mg/mL`, motif: new RegExp(`^(zeclar|clarithromycine).* ${n} mg/ml`), parMl: n })) },
   { id: 'cotrimoxazole', nom: 'Sulfaméthoxazole et triméthoprime', besoins: ['otite', 'antibiotique'], synonymes: ['bactrim', 'cotrimoxazole', 'sulfamethoxazole', 'trimethoprime'], unite: 'mg de sulfaméthoxazole', court: 'mg', attention: 'Contre-indiqué avant 6 semaines et si déficit en G6PD ou allergie aux sulfamides. Dose exprimée en sulfaméthoxazole.', role: { otite: 'Si contre-indication aux bêta-lactamines' },
     schemas: [
       { ...OMA, parJour: [30, 30, 30], maxJour: 800 },
-      { titre: 'Autres infections, dose du RCP', age: [2, 12 * ANS], parJour: [30, 30, 30], prises: [2], maxJour: 800, limite: 'Le RCP commence à 6 semaines, le calcul ici à 2 mois. Plafond de 800 mg par jour : HAS (otite) et dose du RCP de 6 à 12 ans. Le guide du GPIP 2023 va jusqu\'à 1 600 mg.', ref: { cis: '69464049', phrase: 'est équivalente à une dose d’environ 6 mg de triméthoprime et 30 mg de sulfaméthoxazole par kg de poids corporel par jour.' } }],
+      { titre: 'Autres infections, dose du RCP', age: [2, 12 * ANS], parJour: [30, 30, 30], prises: [2], maxJour: 800, limite: 'Le RCP commence à 6 semaines, le calcul ici à 2 mois. Plafond de 800 mg par jour : HAS (otite) et dose du RCP de 6 à 12 ans.', autres: [{ source: GPIP, poidsPlus: 26.6, parJour: [30, 30, 30], prises: [2], maxJour: 1600 }], ref: { cis: '69464049', phrase: 'est équivalente à une dose d’environ 6 mg de triméthoprime et 30 mg de sulfaméthoxazole par kg de poids corporel par jour.' } }],
     formes: [{ nom: 'Suspension 40 mg + 8 mg par mL', motif: /^bactrim 40 mg\/ml/, parMl: 40 }] },
   { id: 'penicilline-v', nom: 'Pénicilline V', besoins: ['antibiotique'], synonymes: ['penicilline v', 'phenoxymethylpenicilline', 'oracilline', 'penicilline'], unite: 'UI', attention: 'Contre-indiquée si allergie aux pénicillines ou aux céphalosporines.',
     schemas: [{ age: [1, TOUJOURS], poidsMax: 40, parJour: [50000, 100000, 50000], prises: [3, 2, 4], maxJour: 4000000, duree: '10 jours pour une angine.', note: 'Traitement curatif : 2 à 3 prises pour une angine, 3 ou 4 sinon. Prophylaxie : voir le RCP.', ref: { cis: '60270114', phrase: 'Chez le nourrisson et l\'enfant jusqu\'à 40 kg : 50 000 à 100 000 UI/kg/jour.' } }],
@@ -248,6 +264,8 @@ export const MEDICAMENTS = [
   { id: 'prednisolone', nom: 'Prednisolone', besoins: ['corticoide', 'asthme'], synonymes: ['prednisolone', 'solupred'], unite: 'mg', attention: 'Contre-indiquée en cas de varicelle ou d\'herpès en évolution. Le RCP ne donne pas de plafond en mg chez l\'enfant.',
     schemas: [
       { titre: 'Crise d\'asthme', pour: ['asthme'], age: [6, TOUJOURS], parJour: [1, 2, 1], prises: [1], maxJour: 40, duree: '3 à 5 jours, selon le Collège de pédiatrie.', source: SP2A_CRISE,
+        autres: [{ source: SFP_CRISE, age: [6 * ANS, 13 * ANS], poidsMax: 20, texte: '20 mg par jour, 3 jours.' }, { source: SFP_CRISE, age: [6 * ANS, 13 * ANS], poidsPlus: 20, texte: '40 mg par jour, 3 jours.' },
+          { cis: '62002809', parJour: [0.5, 2, 1], prises: [1], texte: 'Sans plafond indiqué chez l\'enfant.' }],
         note: 'Repère simple de la même source : 20 mg par jour jusqu\'à 20 kg, 40 mg au-delà. Chez le nourrisson, le Collège préfère la bétaméthasone.', limite: 'Avant 6 mois, pas de calcul ici : avis spécialisé.' },
       { titre: 'Traitement d\'attaque, fourchette du RCP', age: [1, TOUJOURS], poidsMax: 40, parJour: [0.5, 2, 1], prises: [1, 2], limite: 'Calcul arrêté à 40 kg, faute de plafond dans le RCP.', ref: { cis: '62002809', phrase: 'Traitement d\'attaque : de 0,5 à 2 mg/kg/jour.' } }],
     formes: [{ nom: 'Comprimé orodispersible 5 mg', motif: /^(solupred|prednisolone).* 5 mg, comprime orodispersible/, unite: 'comprimé', contient: 5, pas: 1 }, { nom: 'Comprimé orodispersible 20 mg', motif: /^(solupred|prednisolone).* 20 mg, comprime orodispersible/, unite: 'comprimé', contient: 20, pas: 0.5, poidsPlus: 10 }] },
@@ -258,13 +276,14 @@ export const MEDICAMENTS = [
   // Asthme
   { id: 'salbutamol', nom: 'Salbutamol, aérosol-doseur 100 µg', besoins: ['asthme'], synonymes: ['salbutamol', 'ventoline', 'airomir'], attention: 'Chambre d\'inhalation : avec masque de 0 à 3 ans, avec embout buccal à 4 et 5 ans. Crise grave : protocole d\'urgence.',
     schemas: [
-      { titre: 'Crise d\'asthme', age: [6, 6 * ANS], texte: '2 à 6 bouffées, à répéter toutes les 20 minutes pendant 1 heure, puis réévaluer.', source: CNPU_ASTHME, limite: 'Avant 6 mois, avis spécialisé.' },
-      { titre: 'Crise d\'asthme', age: [6 * ANS, TOUJOURS], texte: '4 à 10 bouffées, à répéter toutes les 20 minutes pendant 1 heure, puis réévaluer.', source: CNPU_ASTHME },
+      { titre: 'Crise d\'asthme', age: [6, 6 * ANS], texte: '2 à 6 bouffées, à répéter toutes les 20 minutes pendant 1 heure, puis réévaluer.', source: CNPU_ASTHME, autres: BOUFFEES, limite: 'Avant 6 mois, avis spécialisé.' },
+      { titre: 'Crise d\'asthme', age: [6 * ANS, TOUJOURS], texte: '4 à 10 bouffées, à répéter toutes les 20 minutes pendant 1 heure, puis réévaluer.', source: CNPU_ASTHME, autres: BOUFFEES },
       { titre: 'Gêne légère, dose du RCP', age: [0, TOUJOURS], texte: '1 à 2 bouffées dès les premiers symptômes, à renouveler quelques minutes plus tard si besoin. Au-delà de 8 bouffées par jour : réévaluer.', ref: { cis: '63883282', phrase: 'Chez l’enfant, la posologie est la même que chez l’adulte.' } }],
     formes: [{ motif: /^(ventoline|salbutamol|airomir).* 100 microgrammes\/dose/ }] },
   { id: 'salbutamol-neb', nom: 'Salbutamol, nébulisation', besoins: ['asthme'], synonymes: ['salbutamol', 'ventoline', 'nebulisation'], unite: 'mg', seulement: 'Asthme aigu grave', attention: 'L\'asthme aigu grave relève de l\'hôpital, avec oxygène et corticoïde. Efficacité incertaine avant 18 mois.',
     schemas: [
-      { titre: 'Dose fixe du Collège de pédiatrie', age: [6, TOUJOURS], poidsMax: 16, texte: '1 unidose à 2,5 mg, à répéter toutes les 20 minutes pendant 1 heure, puis réévaluer.', source: CNPU_ASTHME },
+      { titre: 'Dose fixe du Collège de pédiatrie', age: [6, TOUJOURS], poidsMax: 16, texte: '1 unidose à 2,5 mg, à répéter toutes les 20 minutes pendant 1 heure, puis réévaluer.', source: CNPU_ASTHME,
+        autres: [{ source: SP2A_CRISE, poidsPlus: 15, texte: '5 mg dès que le poids dépasse 15 kg.' }] },
       { titre: 'Dose fixe du Collège de pédiatrie', age: [6, TOUJOURS], poidsPlus: 16, texte: '1 unidose à 5 mg, à répéter toutes les 20 minutes pendant 1 heure, puis réévaluer.', source: CNPU_ASTHME },
       ...[[1, 18, 2.5], [18, TOUJOURS, 5]].map(([a, b, maxPrise]) => ({ titre: 'Fourchette du RCP', age: [a, b], parPrise: [0.05, 0.15, 0.15], prises: [4], maxPrise, intervalle: '4 nébulisations par jour au plus en général ; renouvelable après 20 à 30 minutes sous surveillance', ref: { cis: '65376705', phrase: 'Enfants et nourrissons : 50 à 150 µg de salbutamol/kg par nébulisation' } }))],
     formes: [{ nom: 'Unidose 2,5 mg/2,5 mL', motif: /^(ventoline|salbutamol).* 2\.5 mg\/2\.5 ml/, parMl: 1 }, { nom: 'Unidose 5 mg/2,5 mL', motif: /^(ventoline|salbutamol).* 5 mg\/2\.5 ml/, parMl: 2 }] },
@@ -311,10 +330,10 @@ export const MEDICAMENTS = [
     formes: [{ motif: /^daktarin 2 %, gel buccal/ }] },
   { id: 'aciclovir', nom: 'Aciclovir, suspension', besoins: ['herpes'], synonymes: ['aciclovir', 'zovirax'], attention: 'Herpès du nouveau-né ou forme sévère : hôpital. Bien hydrater.',
     schemas: [
-      { titre: 'Herpès de la peau ou des muqueuses', age: [1, 2 * ANS], texte: '100 mg (2,5 mL à 200 mg/5 mL), 5 fois par jour.', duree: '5 jours.', note: GINGIVO, ref: { cis: '68750987', phrase: '100 mg 5 fois par jour pendant 5 jours' } },
-      { titre: 'Herpès de la peau ou des muqueuses', age: [2 * ANS, TOUJOURS], texte: '200 mg (5 mL à 200 mg/5 mL), 5 fois par jour.', duree: '5 jours.', note: GINGIVO, ref: { cis: '68750987', phrase: '200 mg 5 fois par jour pendant 5 jours' } },
-      { titre: 'Varicelle, quand un traitement est indiqué', age: [2 * ANS, 6 * ANS], texte: '400 mg (10 mL à 200 mg/5 mL), 4 fois par jour.', duree: '5 jours.', note: VARICELLE, ref: { cis: '68750987', phrase: '2 à 6 ans : 400 mg 4 fois par jour pendant 5 jours' } },
-      { titre: 'Varicelle, quand un traitement est indiqué', age: [6 * ANS, TOUJOURS], texte: '800 mg (20 mL à 200 mg/5 mL, ou 10 mL à 800 mg/10 mL), 4 fois par jour.', duree: '5 jours.', note: VARICELLE, ref: { cis: '68750987', phrase: '6 ans et plus : 800 mg 4 fois par jour pendant 5 jours' } }],
+      { titre: 'Herpès de la peau ou des muqueuses', age: [1, 2 * ANS], texte: '100 mg (2,5 mL à 200 mg/5 mL), 5 fois par jour.', duree: '5 jours.', autres: GINGIVO, ref: { cis: '68750987', phrase: '100 mg 5 fois par jour pendant 5 jours' } },
+      { titre: 'Herpès de la peau ou des muqueuses', age: [2 * ANS, TOUJOURS], texte: '200 mg (5 mL à 200 mg/5 mL), 5 fois par jour.', duree: '5 jours.', autres: GINGIVO, ref: { cis: '68750987', phrase: '200 mg 5 fois par jour pendant 5 jours' } },
+      { titre: 'Varicelle, quand un traitement est indiqué', age: [2 * ANS, 6 * ANS], texte: '400 mg (10 mL à 200 mg/5 mL), 4 fois par jour.', duree: '5 jours.', autres: VARICELLE, ref: { cis: '68750987', phrase: '2 à 6 ans : 400 mg 4 fois par jour pendant 5 jours' } },
+      { titre: 'Varicelle, quand un traitement est indiqué', age: [6 * ANS, TOUJOURS], texte: '800 mg (20 mL à 200 mg/5 mL, ou 10 mL à 800 mg/10 mL), 4 fois par jour.', duree: '5 jours.', autres: VARICELLE, ref: { cis: '68750987', phrase: '6 ans et plus : 800 mg 4 fois par jour pendant 5 jours' } }],
     formes: [{ motif: /^zovirax.*suspension/ }] },
   { id: 'oseltamivir', nom: 'Oseltamivir', besoins: ['grippe'], synonymes: ['oseltamivir', 'tamiflu', 'ebilfumin'], unite: 'mg', attention: 'À adapter si insuffisance rénale.',
     schemas: [

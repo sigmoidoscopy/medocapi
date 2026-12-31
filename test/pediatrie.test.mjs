@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BESOINS, MEDICAMENTS } from '../site/pediatrie-donnees.js';
-import { calculer, chercher, correspond, evaluer, lireQuestion, phrasePresente, poidsPlausible, quantite } from '../site/pediatrie.js';
+import { calculer, chercher, correspond, desaccords, evaluer, lireQuestion, phrasePresente, poidsPlausible, quantite } from '../site/pediatrie.js';
 
 const med = (id) => MEDICAMENTS.find((m) => m.id === id);
 const ids = (liste) => liste.map((x) => x.med.id);
@@ -118,4 +118,16 @@ test('doses croisées avec le Collège de pédiatrie et la SP2A', () => {
   assert.equal(autres.length, 0);
   assert.equal(calculer(crise, 30, { dose: 2 }).jour, 40);
   assert.deepEqual(titres('prednisolone', 120, 30, 'corticoide'), ['Traitement d\'attaque, fourchette du RCP']);
+});
+
+test('désaccords : autre source nommée, dose calculée, affichée seulement si elle diffère', () => {
+  const d = (id, age, poids, besoin) => desaccords(evaluer(med(id), { age, poids }, besoin).schemas[0], { age, poids }, 'mg').map((x) => x.texte);
+  assert.match(d('clarithromycine', 60, 12, 'angine')[0], /30 mg\/kg\/jour en 2 prises.*soit 180 mg par prise/);
+  assert.match(d('clarithromycine', 100, 25, 'angine')[0], /soit 250 mg par prise/);
+  assert.equal(d('cefpodoxime', 60, 18, 'angine').length, 0);
+  assert.match(d('cefpodoxime', 120, 30, 'angine')[0], /soit 120 mg par prise/);
+  assert.equal(d('amoxicilline', 12, 10, 'otite').length, 2);
+  assert.equal(d('amoxicilline', 36, 14, 'otite').length, 1);
+  assert.equal(evaluer(med('cefixime'), { age: 4, poids: 6 }).schemas.length, 1);
+  for (const m of MEDICAMENTS) for (const s of m.schemas ?? []) for (const a of s.autres ?? []) assert.ok(a.cis || a.source?.lien, `${m.id} : autre source sans lien`);
 });

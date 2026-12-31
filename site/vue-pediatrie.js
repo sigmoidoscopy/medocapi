@@ -1,6 +1,6 @@
 // Onglet « Pédiatrie » : âge, poids, puis un médicament ou un besoin. Le calcul est dans pediatrie.js, les posologies dans pediatrie-donnees.js.
 import { BESOINS } from './pediatrie-donnees.js';
-import { ageEnClair, calculer, chercher, lireQuestion, lisible, phrasePresente, poidsPlausible, quantite } from './pediatrie.js';
+import { ageEnClair, calculer, chercher, desaccords, lireQuestion, lisible, phrasePresente, poidsPlausible, quantite } from './pediatrie.js';
 import { charger, chargerEma, convertir } from './rcp.js';
 import { STATUTS, estCommercialise } from './search.js';
 import { repli } from './vue-rcp.js';
@@ -11,6 +11,7 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 const externe = ({ nom, lien }) => el('a', { href: lien, target: '_blank', rel: 'noopener' }, nom);
+const externes = (liens) => [liens ?? []].flat().flatMap((l, i) => (i ? [' ; ', externe(l)] : [externe(l)]));
 const nombre = (s) => (s.trim() ? Number(s.trim().replace(',', '.')) : null);
 
 const lus = new Map(); // cis -> promesse du texte du RCP, null s'il n'est pas sur le site
@@ -77,6 +78,12 @@ function vueSchema(med, s, enfant, officiel) {
     s.note && el('p', { className: 'note' }, s.note), s.limite && el('p', { className: 'note' }, `Choix du site : ${s.limite}`)].filter(Boolean));
   zone.append(corps);
   if (s.source) zone.append(el('p', { className: 'note' }, 'Source : ', externe(s.source), '. Saisie à la main, à relire à chaque mise à jour.'));
+  const autres = desaccords(s, enfant, med.court ?? med.unite);
+  if (autres.length) {
+    zone.append(el('div', { className: 'desaccord' }, el('strong', {}, 'Sources en désaccord'), el('ul', {},
+      el('li', {}, 'Affiché ci-dessus : ', s.source ? externe(s.source) : officiel(s.ref.cis, 'RCP officiel'), '.'),
+      ...autres.map((a) => el('li', {}, a.source ? externe(a.source) : officiel(a.cis, 'RCP officiel'), ` : ${a.texte}`)))));
+  }
   if (s.ref) {
     const etat = el('span', {}, ' Vérification du RCP en cours…');
     zone.append(el('p', { className: 'cite' }, `« ${s.ref.phrase} » `, officiel(s.ref.cis, 'RCP officiel'), etat));
@@ -105,7 +112,7 @@ function carteMed({ med, schemas }, contexte) {
     el('h3', {}, med.nom, ' ', ruptures ? el('span', { className: `badge ${STATUTS[1].classe}` }, liste.length === 1 ? 'Rupture' : `${ruptures} sur ${liste.length} en rupture`) : ''),
     med.role?.[besoin] || med.seulement ? el('p', { className: 'gras' }, `${med.role?.[besoin] ?? med.seulement}.`) : null,
     ...schemas.map((s) => vueSchema(med, s, enfant, officiel)),
-    med.attention || med.lien ? el('p', {}, el('strong', {}, 'Attention : '), med.attention ?? '', ' ', med.lien ? externe(med.lien) : '') : null,
+    med.attention || med.lien ? el('p', {}, el('strong', {}, 'Attention : '), med.attention ?? '', ' ', ...externes(med.lien)) : null,
     liste.length ? repli(`Spécialités, contre-indications et RCP (${liste.length})`, () => [el('ul', { className: 'specialites' }, ...liste.map(carte))])
       : el('p', { className: 'note' }, 'Aucune spécialité commercialisée trouvée dans les données du jour.'));
 }
@@ -167,7 +174,7 @@ export function brancherPediatrie(form, sortie, outils) {
     const contexte = { enfant, besoin, items: outils.items(), carte: outils.carte, officiel: outils.officiel };
     sortie.replaceChildren(...[
       el('h2', {}, `${b ? b.nom : 'Posologie'} : enfant de ${ageEnClair(enfant.age)}, ${enfant.poids.toLocaleString('fr-FR')} kg`),
-      b?.note ? el('p', {}, b.note, ' ', b.lien ? externe(b.lien) : '') : null,
+      b?.note ? el('p', {}, b.note, ' ', ...externes(b.lien)) : null,
       ...retenus.map((r) => carteMed(r, contexte)),
       retenus.length ? null : el('p', { className: 'invite' }, 'Aucun médicament préparé ici ne convient à cet âge et à ce poids. Cela ne veut pas dire qu\'il n\'en existe pas.'),
       ecartes.length ? el('div', { className: 'avis' }, el('strong', {}, 'Écartés pour cet âge ou ce poids'), el('ul', {}, ...ecartes.map(({ med, raison }) => el('li', {}, el('strong', {}, med.nom), ` : ${raison}`)))) : null,

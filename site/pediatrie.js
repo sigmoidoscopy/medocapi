@@ -49,6 +49,22 @@ export function calculer(s, poids, choix = {}) {
   return { dose, prises, brutJour, jour, prise: jour / prises, plafonne: jour < brutJour - 1e-9 };
 }
 
+/** Autres sources en désaccord, pour cet enfant : [{ source ou cis, texte }], avec la dose par prise calculée si la source donne une dose par kg. */
+export function desaccords(s, enfant, unite) {
+  return (s.autres ?? []).filter((a) => correspond(a, enfant)).map((a) => {
+    const base = a.parJour ?? a.parPrise;
+    if (!base) return { source: a.source, cis: a.cis, texte: a.texte };
+    const f = (x) => nombreFr(x, 3);
+    const [min, max] = base;
+    const doses = [min, max].map((dose) => calculer(a, enfant.poids, { dose }));
+    const n = a.prises[0];
+    const parPrise = [...new Set(doses.map((c) => lisible(c.prise)))].join(' à ');
+    const texte = `${min === max ? f(min) : `${f(min)} à ${f(max)}`} ${unite}/kg${a.parJour ? '/jour' : ' par prise'} en ${n} prise${n > 1 ? 's' : ''}`
+      + `${a.maxJour ? `, ${f(a.maxJour)} ${unite} par jour au plus` : ''}, soit ${parPrise} ${unite} par prise pour cet enfant.${a.texte ? ` ${a.texte}` : ''}`;
+    return { source: a.source, cis: a.cis, texte };
+  });
+}
+
 /** Ce qu'il faut donner avec une forme : { texte, donne } ; donne est la quantité réelle, arrondie vers le bas. null si la forme ne convient pas. */
 export function quantite(forme, prise, { age, poids }) {
   if (!forme.parMl && !forme.unite) return null;
