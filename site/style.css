@@ -150,3 +150,13 @@ footer{color:var(--mute);font-size:14px;padding-block:8px 32px}
 .section[open]>summary{list-style-type:disclosure-open}
 .section[open]{padding-bottom:12px}
 .fiche>button{margin-top:12px}
+.dose{font-size:20px}
+.pedia h3{font-size:18px;margin:0 0 4px}
+.pedia h4{font-size:16px;margin:16px 0 6px}
+.pedia .champs{margin:8px 0}
+.pedia .champs input,.pedia .champs select{width:130px}
+.quantites{margin:4px 0;padding-left:20px}
+.interaction.pedia{border-left:8px solid var(--accent)}
+.interaction.pedia p{white-space:normal}
+#enfant .situations{margin:12px 0}
+@media(max-width:560px){#enfant .situations{flex-wrap:nowrap;overflow-x:auto;padding:4px 4px 8px}#enfant .situations button{flex:none}}

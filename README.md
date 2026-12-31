@@ -125,6 +125,18 @@ site : son `robots.txt` refuse la lecture automatique de la page des conditions,
 ouvre la recherche du CRAT (`https://www.lecrat.fr/?s=…`) sur le nom de chaque substance. Pour une trentaine de substances courantes,
 un lien direct vers la fiche est tenu à la main dans `site/crat.js`.
 
+## Pédiatrie
+
+L'onglet « Pédiatrie » donne la dose par prise selon l'âge et le poids, et répond à la question inverse (« nourrisson de 9 mois, 8,5 kg, quel antiémétique ? »).
+La question est lue par des règles, dans le navigateur ; elle n'est ni envoyée ni écrite dans l'adresse.
+
+Les posologies sont **tenues à la main** dans `site/pediatrie-donnees.js`, d'après la rubrique 4.2 des RCP, et les fiches HAS pour l'otite et l'angine
+(lues par des reprises de l'AFPA et de l'Ordre des pharmaciens, car le site de la HAS refuse la lecture automatique).
+Chaque schéma cite la phrase de son RCP. Si elle n'y figure plus, le site masque la dose, et `npm run pediatrie` le signale dans le journal de publication.
+Cette protection ne couvre pas les fiches HAS : **les relire à chaque mise à jour**. Les bornes choisies par le site, faute de précision dans le RCP, sont affichées « Choix du site ».
+Quantités arrondies vers le bas, dose refusée hors de la fourchette, aucun calcul si le poids est invraisemblable pour l'âge.
+Le calcul est dans `site/pediatrie.js`, l'affichage dans `site/vue-pediatrie.js`.
+
 ## Lancer en local
 
 Avec Node.js 22 ou plus :
