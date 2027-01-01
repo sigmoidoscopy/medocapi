@@ -9,9 +9,9 @@ import { estIndication } from './indications.js';
 import { accueil, chargerIndications, indicationsAbsentes, vueIndications } from './vue-indications.js';
 import { brancherPediatrie } from './vue-pediatrie.js';
 import { lireQuestion } from './pediatrie.js';
-import { chercherAvecDose, lireQuestionClinique } from './question.js';
-import { vueIncomprise, vueQuestion } from './vue-question.js';
-import { STATUTS, avecStatut, buildIndex, debutDeNom, equivalents, estCommercialise, parMotEntier, search } from './search.js';
+import { chercherProche, lireQuestionClinique } from './question.js';
+import { proposer, vueIncomprise, vueQuestion } from './vue-question.js';
+import { STATUTS, avecStatut, buildIndex, debutDeNom, equivalents, estCommercialise, normalize, parMotEntier, search } from './search.js';
 
 const PAGE = 50;
 const ONGLETS = ['recherche', 'rupture', 'ordonnance', 'rein', 'grossesse', 'pediatrie'];
@@ -491,20 +491,27 @@ function render() {
     resume = prescrire ? '' : `Tapez au moins 2 caractères d'un nom ou d'une indication pour chercher parmi ${pluriel(index.items.length, 'spécialité', 'spécialités')}.`;
   } else {
     let tous = search(index.items, q);
-    if (!tous.length) tous = chercherAvecDose(index.items, q); // « 3500ui », « 1g »
     if (!prescrire) {
       indications = vueIndications(q);
       parIndication = indications.length > 0 && (state.vue ? state.vue === 'indication' : estIndication(q) || !debutDeNom(tous, q));
       // « HTA » ne doit pas proposer « naphtaline » quand l'indication répond déjà.
       if (indications.length) tous = tous.filter((m) => parMotEntier(m, q));
     }
+    // « 3500ui », « 1g », « tinzaparne » : recherche tolérante quand rien ne répond à l'écriture exacte.
+    const proche = tous.length || indications.length ? null : chercherProche(index.items, q);
+    if (proche) tous = proche.items;
+    if (proche && !tous.length && !question?.ignores.length) reponse = proposer(proche.propositions, (nom) => { $('q').value = nom; saisie(); });
     trouves = prescrire || $('commercialises').checked ? tous.filter((m) => estCommercialise(m) || m.dispos.length) : tous;
     const masques = tous.length - trouves.length;
     resume = pluriel(trouves.length, 'résultat', 'résultats')
+      + (proche?.items.length ? ` pour « ${proche.lu} »` : '')
       + (masques ? `, ${pluriel(masques, 'non commercialisé masqué', 'non commercialisés masqués')}` : '')
       + (!prescrire && indicationsAbsentes() ? '. La recherche par indication n\'a pas pu être chargée.' : '');
   }
-  if (!trouves.length && !indications.length && !enfant && question?.ignores.length) reponse = vueIncomprise(question);
+  if (!trouves.length && !indications.length && !enfant && question?.ignores.length) {
+    const inconnu = question.ignores[0];
+    reponse = vueIncomprise(question, (nom) => { $('q').value = $('q').value.split(/\s+/).map((m) => (normalize(m) === inconnu ? nom : m)).join(' '); saisie(); });
+  }
   $('reponse').replaceChildren(...reponse);
   const deuxVues = state.onglet === 'recherche' && q.length >= 2 && !reponse.length && !enfant;
   $('vues').hidden = !deuxVues;

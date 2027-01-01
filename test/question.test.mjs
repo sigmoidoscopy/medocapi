@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildIndex } from '../site/search.js';
-import { chercherAvecDose, dosages, lireQuestionClinique } from '../site/question.js';
+import { distance } from '../site/proche.js';
+import { chercherProche, dosages, lireQuestionClinique } from '../site/question.js';
 import { vise } from '../site/clairance.js';
 import { lireSujet, viserDialyse } from '../site/rein.js';
 
@@ -48,8 +49,9 @@ test('plusieurs situations, plusieurs médicaments, et négation', () => {
 test('signale ce qui n\'est pas compris, et un dosage introuvable', () => {
   const r = lire('tinzaparine 3000 ui insuffisant rénal créatinine 250');
   assert.equal(r.medicaments[0].doseAbsente, true);
-  assert.deepEqual(r.ignores, ['creatinine', '250']);
-  assert.deepEqual(lire('tinzaparne insuffisant rénal').medicaments, []);
+  assert.deepEqual(r.ignores, ['créatinine 250']);
+  assert.equal(r.personnel, true);
+  assert.deepEqual(lire('xyzabcde insuffisant rénal').medicaments, []);
 });
 test('une maladie ou un nom de spécialité n\'est pas une question', () => {
   assert.equal(lire('nurofen enfants'), null);
@@ -60,9 +62,34 @@ test('une maladie ou un nom de spécialité n\'est pas une question', () => {
 test('dosages équivalents, et substance seule avant l\'association', () => {
   assert.deepEqual(dosages('1 g')[0].valeur, dosages('1000mg')[0].valeur);
   assert.equal(dosages('3 500 UI anti-Xa')[0].valeur, 3500);
-  assert.deepEqual(chercherAvecDose(items, 'amoxicilline 1000mg').map((i) => i.cis), ['4', '3']);
-  assert.deepEqual(chercherAvecDose(items, 'tinzaparine 3500ui').map((i) => i.cis), ['2']);
-  assert.deepEqual(chercherAvecDose(items, 'tinzaparine 3000ui'), []);
+  const cis = (q) => chercherProche(items, q).items.map((i) => i.cis);
+  assert.deepEqual(cis('amoxicilline 1000mg'), ['4', '3']);
+  assert.deepEqual(cis('tinzaparine 3500ui'), ['2']);
+  // Dosage inconnu : tous les dosages du médicament, sans prétendre l'avoir trouvé.
+  assert.deepEqual(cis('tinzaparine 3000ui'), ['1', '2']);
+  assert.equal(chercherProche(items, 'tinzaparine 3000ui').lu, 'tinzaparine');
+});
+test('l\'écriture n\'a pas besoin d\'être exacte', () => {
+  for (const q of ['tinzaparine3500ui insuffisant rénal', 'tinzaparine 3500uiinsuffisant rénal', 'Tinzaparine 3500 u.i. insufisance renale', 'tinzaparine 3.500 ui IR', 'tinzaparine 3500u insuf rénale',
+    '3500ui tinzaparine insuffisant rénal', 'insuffisant rénal tinzaparine 3500', 'tinzaparne 3500ui insuffisant rénal', 'tinza 3500 insuffisant renalle', 'inohep 3500 iu insuffisant ré', 'innohep 0,35 ins rénale']) {
+    const r = lire(q);
+    assert.deepEqual([r?.medicaments[0]?.items.map((i) => i.cis), r?.situations.map((s) => s.id)], [['2'], ['rein']], q);
+  }
+  assert.deepEqual(lire('metphormine clerance 35').corrections, [['metphormine', 'metformine']]);
+  assert.equal(lire('tinzaparine 3500 mg insuffisant rénal').medicaments[0].doseApprochee, true);
+  assert.deepEqual(chercherProche(items, 'hypertention').propositions, ['hypertension']);
+});
+test('une maladie mal écrite ou inconnue ne devient pas un médicament', () => {
+  for (const q of ['hypertention grossesse', 'douleur insuffisant rénal', 'lombalgie enceinte', 'angine allaitement', 'diarrhée enceinte', 'urticaire enceinte']) assert.deepEqual(lire(q).medicaments, [], q);
+});
+test('deux médicaments aussi proches l\'un que l\'autre sont proposés, pas choisis', () => {
+  const { items: paire } = buildIndex({ disponibilites: [], medicaments: [m('1', 'CEFALINE 1 g', ['CEFALINE']), m('2', 'CEFACINE 1 g', ['CEFACINE'])] });
+  const r = lireQuestionClinique('cefanine insuffisant rénal', paire);
+  assert.deepEqual(r.medicaments, []);
+  assert.deepEqual(r.propositions, ['cefacine', 'cefaline'].sort((a, b) => r.propositions.indexOf(a) - r.propositions.indexOf(b)));
+  assert.equal(r.propositions.length, 2);
+  assert.equal(distance('ramiprol', 'ramipril'), 1);
+  assert.equal(distance('ab', 'ba'), 1);
 });
 test('une plage de clairance retient tout seuil qui la recoupe', () => {
   const v = (a, b, plus) => ({ clcr: [a, b], dfg: [a, b], ...plus });

@@ -3,6 +3,9 @@
 import { aLeMot, normalize, parMotEntier, search } from './search.js';
 import { estIndication, estPropose } from './indications.js';
 import { SELS, sansSel } from './interactions.js';
+import { SITUATIONS as INDICATIONS, TERMES } from './situations.js';
+import { BESOINS } from './pediatrie-donnees.js';
+import { assouplir, plusProches, sonner } from './proche.js';
 
 const NOMBRE = '\\d{1,3}(?: \\d{3})+|\\d+(?:\\.\\d+)?';
 const UNITES = { kg: [1e6, 'mg'], g: [1000, 'mg'], gr: [1000, 'mg'], gramme: [1000, 'mg'], grammes: [1000, 'mg'], mg: [1, 'mg'], milligrammes: [1, 'mg'], 'µg': [0.001, 'mg'], ug: [0.001, 'mg'], mcg: [0.001, 'mg'],
@@ -55,23 +58,56 @@ const VIDES = new Set(('j ai un une le la les l d de du des et en ou pour chez a
   + 'sous cas lors pendant sur comment combien quoi faire utiliser autorise autorisee ayant atteint atteinte presentant mg ui severe chronique').split(' '));
 
 const mots = (s) => s.split(/[^a-z0-9]+/).filter(Boolean);
+// « angine » ou « diabète » ne sont pas des fautes de frappe d'un nom de médicament.
+const MALADIES = new Set([...BESOINS.flatMap((b) => [b.nom, ...b.synonymes]), ...INDICATIONS.flatMap((s) => [s.nom, ...s.synonymes, ...s.mots]), ...Object.keys(TERMES), ...Object.values(TERMES).flat().filter((x) => typeof x === 'string'),
+  'hypertension hypotension cardiaque respiratoire obese obesite diabetique epileptique prevention preventif curatif infection fievre anticoagulant antibiotique antalgique antidouleur creatinine potassium trimestre semaine allergique allergie surdosage operation chirurgie corticoide corticotherapie histaminique vaccination lombalgie sciatique arthrose goutte migraine epilepsie thrombose embolie fibrillation insomnie anxiete nephretique eczema psoriasis anemie vertiges pneumopathie erysipele'].flatMap((s) => mots(normalize(s))));
+let sonsMaladies;
+const SONS_MALADIES = () => (sonsMaladies ??= [...MALADIES].map((mot) => ({ mot, son: sonner(mot) })));
 const debuts = new WeakMap(); // liste de spécialités -> mots qui peuvent ouvrir un nom de médicament
+
+const substances = (i) => [...new Set(i.substances.map(([nom]) => sansSel(nom)))].sort().join('+') || i.nomNorm;
 
 /** Mots par lesquels commence un nom, et mots des substances hors sels. */
 function vocabulaire(items) {
   if (!debuts.has(items)) {
-    const v = new Set();
+    const v = new Map(); // mot -> { substances : nombre de spécialités par substance }
+    const noter = (m, i) => { const s = substances(i); const c = v.get(m) ?? new Map(); c.set(s, (c.get(s) ?? 0) + 1); v.set(m, c); };
     for (const i of items) {
       const [premier] = mots(i.nomNorm).filter((m) => m.length > 2);
-      if (premier && !/^\d/.test(premier)) v.add(premier);
-      for (const [nom] of i.substances) { const m = mots(normalize(nom)).find((x) => x.length > 2 && !SELS.has(x)); if (m) v.add(m); }
+      if (premier && !/^\d/.test(premier)) noter(premier, i);
+      for (const [nom] of i.substances) { const m = mots(normalize(nom)).find((x) => x.length > 2 && !SELS.has(x)); if (m && m !== premier) noter(m, i); }
     }
-    debuts.set(items, [...v].sort());
+    debuts.set(items, [...v].map(([mot, parSubstance]) => ({ mot, parSubstance, son: sonner(mot) })));
   }
   return debuts.get(items);
 }
 // « fer » est un mot entier ; un début de nom demande cinq lettres, sinon « anti » ou « rhino » ouvriraient un médicament.
-const ouvre = (items, mot, entier) => mot.length > 2 && !PAS_UN_NOM.has(mot) && !/^\d/.test(mot) && vocabulaire(items).some((v) => v === mot || (!entier && mot.length > 4 && v.startsWith(mot)));
+const ouvre = (items, mot, entier) => mot.length > 2 && !PAS_UN_NOM.has(mot) && !/^\d/.test(mot) && vocabulaire(items).some((v) => v.mot === mot || (!entier && mot.length > 4 && v.mot.startsWith(mot)));
+
+/** Substances visées par un ensemble de mots, de la plus à la moins fréquente : [[substance, nombre]]. */
+function partage(liste) {
+  const total = new Map();
+  for (const { parSubstance } of liste) for (const [s, n] of parSubstance) total.set(s, (total.get(s) ?? 0) + n);
+  return [...total].sort((a, b) => b[1] - a[1]);
+}
+
+/** Nom le plus proche d'un mot inconnu : { mot } s'il désigne une seule substance, sinon { propositions }. */
+function corriger(items, ecrit) {
+  if (MALADIES.has(ecrit) || PAS_UN_NOM.has(ecrit) || ecrit.length < 4) return null;
+  const v = vocabulaire(items);
+  // « amox », « doli » : début court, accepté s'il mène presque toujours à la même substance seule.
+  const debut = v.filter((x) => x.mot.startsWith(ecrit));
+  if (debut.length) {
+    const p = partage(debut);
+    const simple = p.filter(([s]) => s.split('+').some((x) => x === p[0][0])).reduce((n, [, k]) => n + k, 0);
+    const mot = debut.find((x) => x.parSubstance.has(p[0][0])).mot;
+    return simple >= 0.7 * p.reduce((n, [, k]) => n + k, 0) ? { mot, ecart: 0 } : { propositions: debut.map((x) => x.mot).slice(0, 4) };
+  }
+  const { mots: proches, ecart } = plusProches(ecrit, v);
+  if (!proches.length) return null;
+  const seules = new Set(v.filter((x) => proches.includes(x.mot)).map((x) => [...x.parSubstance].sort((a, b) => b[1] - a[1])[0][0]));
+  return seules.size === 1 ? { mot: proches[0], ecart } : { propositions: proches.slice(0, 4) };
+}
 // Mots de noms de spécialités qui, dans une question, désignent plutôt une maladie ou une forme.
 const PAS_UN_NOM = new Set('gastro herpes mycose rhino cholesterol helicobacter collyre pollens'.split(' '));
 const HOMEOPATHIE = /hom[ée]opath|boiron|lehning|weleda|degre de dilution/;
@@ -98,7 +134,16 @@ function classer(items, noms) {
     .sort((a, b) => a.r.reduce((d, x, k) => d || x - b.r[k], 0) || a.i.nom.localeCompare(b.i.nom, 'fr', { numeric: true })).map((x) => x.i);
 }
 
-/** Médicaments nommés dans un texte : { medicaments: [{ mots, dose, doseAbsente, items }], ignores }. */
+/** Spécialités au dosage voulu. À défaut, même nombre avec une autre unité, ou nombre écrit dans le nom (volume d'une seringue). */
+function auDosage(items, dose) {
+  const exacts = items.filter((i) => dosages(i.nom).some((d) => memeDose(dose, d)));
+  if (exacts.length) return { trouves: exacts };
+  const n = dose.brut ?? dose.valeur;
+  const nombre = new RegExp(`(?<![\\d.])${String(n).replace('.', '\\.')}(?![\\d.])`);
+  return { trouves: items.filter((i) => nombre.test(i.nomNorm.replace(/(\d) (?=\d{3}(?!\d))/g, '$1'))), approche: true };
+}
+
+/** Médicaments nommés dans un texte : { medicaments: [{ mots, dose, doseAbsente, items }], ignores, corrections: [[écrit, lu]], propositions }. */
 export function lireMedicaments(texte, toutes) {
   const items = utiles(toutes);
   const voulues = [];
@@ -106,41 +151,68 @@ export function lireMedicaments(texte, toutes) {
   t = t.replace(new RegExp(`(?<![\\w.@])(${NOMBRE})(?![\\w.])`, 'g'), (_, n) => { voulues.push({ valeur: Number(n.replace(/ /g, '')), ecrit: n }); return ` @${voulues.length - 1} `; });
   // « herpès » ou « gastro » sont des indications avant d'être des débuts de nom (Herpesedermyl, Gastrografine).
   const indication = estIndication(t);
-  const groupes = [];
-  const ignores = [];
-  for (const m of t.split(/[^a-z0-9@]+/).filter(Boolean)) {
+  let groupes = [];
+  let ignores = [];
+  const corrections = [];
+  let propositions = [];
+  let enAttente = null; // « 3500 UI tinzaparine » : dosage écrit avant le nom
+  const lire = (m) => {
     const g = groupes.at(-1);
     if (m[0] === '@') {
       const dose = voulues[Number(m.slice(1))];
       if (g && !g.dose) g.dose = dose;
+      else if (!g && !enAttente) enAttente = dose;
       else ignores.push(dose.ecrit);
-      continue;
+      return;
     }
     if (g?.mots.at(-1) === 'vitamine' && /^[a-z]\d{0,2}$/.test(m)) { // « vitamine D » : la lettre compte
       const lettre = g.items.filter((i) => parMotEntier(i, 'vitamine') && new RegExp(`\\bvitamine ${m}`).test(`${i.nomNorm} ${i.subNorm}`));
       if (lettre.length) { g.items = lettre; g.mots.push(m); } else ignores.push(`vitamine ${m}`);
-      continue;
+      return;
     }
-    if (VIDES.has(m)) continue;
+    if (VIDES.has(m)) return;
     const communs = g && avecMot(g.items, m);
-    if (communs?.length) { g.items = communs; g.mots.push(m); continue; }
+    if (communs?.length) { g.items = communs; g.mots.push(m); return; }
     if (ouvre(items, m, indication)) {
       const trouves = avecMot(items, m);
-      if (trouves.length) { groupes.push({ mots: [m], items: trouves }); continue; }
+      if (trouves.length) { groupes.push({ mots: [m], items: trouves, dose: enAttente }); enAttente = null; return; }
     }
     ignores.push(m);
+  };
+  const ecrits = t.split(/[^a-z0-9@]+/).filter(Boolean);
+  ecrits.forEach(lire);
+  if (!groupes.length && !indication) {
+    // Aucun nom reconnu : on cherche le mot le plus proche d'un nom, et on relit la question avec lui.
+    const essais = ignores.map((m) => [m, corriger(items, m)]).filter(([, c]) => c);
+    const retenu = essais.filter(([, c]) => c.mot).sort((a, b) => a[1].ecart - b[1].ecart)[0];
+    if (retenu) {
+      const [ecrit, { mot }] = retenu;
+      [groupes, ignores, enAttente] = [[], [], null];
+      ecrits.map((m) => (m === ecrit ? mot : m)).forEach(lire);
+      if (!mot.startsWith(ecrit)) corrections.push([ecrit, mot]);
+    } else propositions = [...new Set(essais.flatMap(([, c]) => c.propositions))];
   }
+  if (enAttente) ignores.push(enAttente.ecrit);
   const medicaments = groupes.map(({ mots: noms, dose, items: trouves }) => {
-    const exacts = dose ? trouves.filter((i) => dosages(i.nom).some((d) => memeDose(dose, d))) : trouves;
-    return { mots: noms, dose: dose?.ecrit ?? null, doseAbsente: !!dose && !exacts.length, items: classer(exacts.length ? exacts : trouves, noms) };
+    const { trouves: exacts, approche } = dose ? auDosage(trouves, dose) : { trouves };
+    return { mots: noms, dose: dose?.ecrit ?? null, doseAbsente: !!dose && !exacts.length, doseApprochee: !!approche && exacts.length > 0, items: classer(exacts.length ? exacts : trouves, noms) };
   });
-  return { medicaments, ignores };
+  return { medicaments, ignores, corrections, propositions };
 }
 
-/** Recherche par nom qui comprend « 3500ui », « 1g » ou « 1000 mg » ; sert quand la recherche simple ne trouve rien. */
-export function chercherAvecDose(items, q) {
-  const { medicaments, ignores } = lireMedicaments(q, items);
-  return medicaments.length === 1 && medicaments[0].dose && !medicaments[0].doseAbsente && !ignores.length ? medicaments[0].items : [];
+const souple = (q, items) => assouplir(propre(q), (m) => MALADIES.has(m) || vocabulaire(utiles(items)).some((v) => v.mot.startsWith(m)));
+
+/** Recherche par nom tolérante (« 3500ui », « 1g », « tinzaparne »), quand la recherche simple ne trouve rien : { items, lu, propositions }. */
+export function chercherProche(items, q) {
+  const { medicaments, propositions } = lireMedicaments(souple(q, items), items);
+  const lu = medicaments.map((m) => `${m.mots.join(' ')}${m.dose && !m.doseAbsente ? ` ${m.dose}` : ''}`).join(', ');
+  if (!medicaments.length && !propositions.length) {
+    // « hypertention » : la faute porte sur une maladie, on propose la bonne écriture.
+    const ecrits = mots(normalize(q));
+    const i = ecrits.findIndex((m) => !MALADIES.has(m) && plusProches(m, SONS_MALADIES()).mots.length);
+    if (i >= 0) propositions.push(...plusProches(ecrits[i], SONS_MALADIES()).mots.slice(0, 4).map((m) => ecrits.with(i, m).join(' ')));
+  }
+  return { items: [...new Set(medicaments.flatMap((m) => m.items))], lu, propositions };
 }
 
 /**
@@ -148,7 +220,7 @@ export function chercherAvecDose(items, q) {
  * null si la recherche n'est pas une question : pas de situation, ou un nom de spécialité écrit tel quel (« … enfants »).
  */
 export function lireQuestionClinique(question, items) {
-  let t = ` ${propre(question)} `.replace(/[?!;,]/g, ' ').replace(/insuffisan(\w*) (renal\w*|hepat\w*) (?:et|ou) (renal\w*|hepat\w*)/, 'insuffisan$1 $2 insuffisance $3');
+  let t = ` ${souple(question, items)} `.replace(/[?!;,]/g, ' ').replace(/insuffisan(\w*) (renal\w*|hepat\w*) (?:et|ou) (renal\w*|hepat\w*)/, 'insuffisan$1 $2 insuffisance $3');
   const situations = [];
   const ajouter = (id, plus = {}) => {
     const deja = situations.find((s) => s.id === id);
@@ -159,7 +231,11 @@ export function lireQuestionClinique(question, items) {
   const retirer = (id, re, lire = () => ({})) => {
     t = t.replace(re, (...m) => { if (!m[1]) ajouter(id, lire(m)); return ' '; });
   };
+  // Une créatinine seule ne donne pas la clairance : elle oriente vers le rein, et le site dit qu'il ne s'en sert pas.
+  let creatinine = null;
+  t = t.replace(/(?<!clairance de la )(?<!\w)creat(?:inine(?:mie)?)?(?: (?:a|de|est))*[ =:]*(\d+(?:\.\d+)?)(?: ?(?:[µu]?mol|mg) ?\/ ?l)?/, (_, n) => { creatinine = `créatinine ${n}`; return ' '; });
   for (const [id, re, lire] of SITUATIONS) retirer(id, re, lire);
+  if (creatinine) ajouter('rein');
   let age = null;
   t = t.replace(AGE, (_, n, u) => { age = Number(n) / (u[0] === 'a' ? 1 : u[0] === 'm' ? 12 : u[0] === 's' ? 52 : 365); return ' '; });
   retirer('enfant', ENFANT);
@@ -169,8 +245,9 @@ export function lireQuestionClinique(question, items) {
   t = t.replace(/(?<![\w.])(\d{1,3}(?:\.\d+)?) ?(?:kgs?|kilos?)(?!\w)/, (_, n) => { poids = Number(n); return ' '; });
   if ((age != null && age < 18) || (age == null && poids != null && poids <= 30)) ajouter('enfant');
   if (!situations.length || search(items, question).some((i) => parMotEntier(i, question))) return null;
-  const { medicaments, ignores } = lireMedicaments(t.replace(/[<>=:]/g, ' '), items);
+  const { medicaments, ignores, corrections, propositions } = lireMedicaments(t.replace(/[<>=:]/g, ' '), items);
+  if (creatinine) ignores.push(creatinine);
   if (poids != null && !situations.some((s) => s.id === 'enfant')) ignores.push(`${poids} kg`);
   if (age != null && age >= 18 && age < 65) ignores.push(`${age} ans`);
-  return { medicaments, situations, age, ignores, personnel: age != null || poids != null || situations.some((s) => s.clairance) };
+  return { medicaments, situations, age, ignores, corrections, propositions, personnel: creatinine != null || age != null || poids != null || situations.some((s) => s.clairance) };
 }

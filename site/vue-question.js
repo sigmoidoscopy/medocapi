@@ -33,7 +33,7 @@ function blocRein(item, situation, officiel) {
     el('a', { href: '#rein' }, 'La calculer')), reponse];
 }
 
-function carteMedicament({ dose, doseAbsente, items }, situations, { officiel, boutonOrdonnance }) {
+function carteMedicament({ dose, doseAbsente, doseApprochee, items }, situations, { officiel, boutonOrdonnance }) {
   const corps = el('div');
   const titre = el('h2', {});
   const afficher = (item) => {
@@ -46,6 +46,7 @@ function carteMedicament({ dose, doseAbsente, items }, situations, { officiel, b
   afficher(items[0]);
   return el('article', { className: 'interaction passages question' }, titre,
     doseAbsente ? el('p', { className: 'non-lu' }, el('strong', {}, `Dosage « ${dose.replace(/ u?i$/, ' UI')} » non trouvé. `), 'La réponse vient d\'un autre dosage : choisissez la bonne spécialité.') : null,
+    doseApprochee ? el('p', { className: 'non-lu' }, `Vérifiez le dosage : « ${dose} » ne correspond pas exactement au nom de la spécialité.`) : null,
     items.length > 1 ? el('label', { className: 'choix' }, dose ? `RCP lu, parmi ${items.length} spécialités :` : `Dosage non précisé. RCP lu, parmi ${items.length} spécialités :`, choix) : null,
     corps);
 }
@@ -56,6 +57,7 @@ export function vueQuestion(lue, outils) {
   return [
     el('p', { className: 'compris' }, el('strong', {}, 'Question comprise : '),
       [...lue.medicaments.map((m) => [m.mots.join(' '), m.dose?.replace(/ u?i$/, ' UI')].filter(Boolean).join(' ')), ...lue.situations.map((s) => nommer(s, lue.age).toLowerCase().replace('ml/min', 'mL/min'))].join(' + '),
+      ...lue.corrections.map(([ecrit, lu]) => el('span', { className: 'non-lu' }, `. « ${ecrit} » lu « ${lu} »`)),
       lue.ignores.length ? el('span', { className: 'non-lu' }, `. Non pris en compte : ${lue.ignores.join(', ')}`) : '', '.'),
     ...lue.medicaments.map((m) => carteMedicament(m, situations, outils)),
     el('p', { className: 'note' }, 'Passages du RCP repérés automatiquement et cités tels quels, aucune dose n\'est calculée ici. Des passages peuvent manquer ou être inadaptés au patient. '
@@ -63,6 +65,13 @@ export function vueQuestion(lue, outils) {
   ];
 }
 
+/** Noms proches quand plusieurs médicaments différents sont possibles : le choix reste au médecin. */
+export const proposer = (noms, choisir) => (noms.length ? [el('div', { className: 'situations' }, el('span', {}, 'Vouliez-vous dire :'), ...noms.map((nom) => {
+  const b = el('button', { type: 'button' }, nom);
+  b.addEventListener('click', () => choisir(nom));
+  return b;
+}))] : []);
+
 /** La situation est comprise, mais pas le médicament. */
-export const vueIncomprise = (lue) => [el('p', { className: 'invite' },
-  `Situation comprise : ${lue.situations.map((s) => nommer(s, lue.age).toLowerCase()).join(', ')}. Médicament non reconnu : « ${lue.ignores.join(' ')} ». Vérifiez l'orthographe du nom ou de la substance.`)];
+export const vueIncomprise = (lue, choisir) => [el('p', { className: 'invite' },
+  `Situation comprise : ${lue.situations.map((s) => nommer(s, lue.age).toLowerCase()).join(', ')}. Médicament non reconnu : « ${lue.ignores.join(' ')} ». Vérifiez l'orthographe du nom ou de la substance.`), ...proposer(lue.propositions, choisir)];
