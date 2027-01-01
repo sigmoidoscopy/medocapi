@@ -101,6 +101,9 @@ footer{color:var(--mute);font-size:14px;padding-block:8px 32px}
 .passages details{margin-top:14px}
 .encadre{border:2px solid var(--line);border-radius:10px;padding:4px 16px 12px;margin:14px 0}
 .encadre h4{font-size:17px;margin:12px 0 6px}
+.cri dl{margin:6px 0 10px}
+.cri dt{font-weight:700;margin-top:8px}
+.cri dd{margin:0}
 .encadre blockquote{margin:6px 0 10px;padding-left:12px;border-left:3px solid var(--line)}
 .encadre blockquote p{margin:4px 0}
 .vise-passage{margin:12px 0}
