@@ -1,6 +1,7 @@
 // Onglets « Fonction rénale » et « Grossesse et allaitement » : ce que dit le RCP de chaque médicament, et calcul de la clairance.
 import { charger, chargerEma, convertir, traduire } from './rcp.js';
 import { FICHES_CRAT } from './crat.js';
+import { EULAR, fichesCri } from './cri.js';
 import { cle } from './interactions.js';
 import { sansSel } from './interactions-rcp.js';
 import { ckdEpi, cockcroft, viserExtraits } from './clairance.js';
@@ -214,9 +215,19 @@ const SUJETS = {
         rubrique('Fertilité, grossesse et allaitement (4.6), texte entier', r.grossesse, RIEN)),
       ...precautions(r.precautions)];
     },
-    liens: liensCrat,
+    liens: (item) => [liensCrat(item), ...syntheseCri(item)],
   },
 };
+
+/** Synthèse des fiches du CRI, écrite par nous : date toujours visible, recommandations plus récentes signalées. */
+function syntheseCri(item) {
+  const externe = (href, texte) => el('a', { href, target: '_blank', rel: 'noopener' }, texte);
+  return fichesCri(item).map((f) => el('section', { className: 'encadre cri' },
+    el('h4', {}, `Avis du CRI : ${f.classe} (${f.date})`),
+    el('dl', {}, ...f.points.flatMap(([titre, texte]) => [el('dt', {}, titre), el('dd', {}, texte)])),
+    f.depuis ? el('p', {}, el('strong', {}, 'Depuis cette fiche : '), 'selon l\'', externe(EULAR, 'EULAR (2025)'), `, ${f.depuis}`) : null,
+    el('p', { className: 'sous' }, 'Synthèse rédigée pour ce site, pour un usage en rhumatologie ; elle n\'engage pas le CRI. ', externe(f.url, 'Lire la fiche du CRI (PDF)'))));
+}
 
 /** Le CRAT n'est ni copié ni lu : lien direct vers les fiches connues, sinon vers sa propre recherche. */
 function liensCrat(item) {
@@ -253,7 +264,7 @@ export function zonePassages(item, officiel, cleSujet, patient) {
     lus.delete(item.cis);
     zone.replaceChildren(el('p', { className: 'non-lu' }, el('strong', {}, `RCP non chargé : ${sujet.nom} non vérifiée. `), officiel(item.cis, 'Le lire sur le site officiel')));
   });
-  return [sujet.liens?.(item), zone].filter(Boolean);
+  return [...(sujet.liens?.(item) ?? []), zone].filter(Boolean);
 }
 
 /** Carte d'un médicament de l'ordonnance pour un sujet, « rein » ou « grossesse ». */

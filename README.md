@@ -139,6 +139,11 @@ site : son `robots.txt` refuse la lecture automatique de la page des conditions,
 ouvre la recherche du CRAT (`https://www.lecrat.fr/?s=…`) sur le nom de chaque substance. Pour une trentaine de substances courantes,
 un lien direct vers la fiche est tenu à la main dans `site/crat.js`.
 
+Pour les biothérapies, les anti-JAK, le méthotrexate et l'hydroxychloroquine, l'onglet ajoute une synthèse des fiches grossesse du
+[CRI](https://cri-net.com/fiches-du-cri/dernieres-mises-a-jour), tenue à la main dans `site/cri.js`. Le CRI n'autorise la reproduction de ses textes que pour
+un usage personnel : rien n'est recopié, la synthèse est rédigée avec nos mots, datée et liée à la fiche. Les fiches antérieures à 2025 signalent
+ce que disent les [recommandations EULAR 2024](https://doi.org/10.1016/j.ard.2025.02.023), parues depuis (lues dans le résumé de l'article).
+
 ## Pédiatrie
 
 L'onglet « Pédiatrie » donne la dose par prise selon l'âge et le poids, et répond à la question inverse (« nourrisson de 9 mois, 8,5 kg, quel antiémétique ? »).
