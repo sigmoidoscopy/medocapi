@@ -68,25 +68,37 @@ export function seuils(texte, { cellule = false, mesure } = {}) {
   return out;
 }
 
+/** Une valeur peut être un nombre ou une plage [min, max] (« sévère ») : un seuil la concerne alors dès qu'il la recoupe. */
+const plage = (v) => (Array.isArray(v) ? v : [v, v]);
 const comprend = (s, valeurs) => {
   const v = valeurs[s.mesure];
-  return v != null && (s.minExclu ? v > s.min : v >= s.min) && (s.maxExclu ? v < s.max : v <= s.max);
+  if (v == null) return false;
+  const [bas, haut] = plage(v);
+  return (s.minExclu ? haut > s.min : haut >= s.min) && (s.maxExclu ? bas < s.max : bas <= s.max);
 };
 
 // Sans chiffre dans le RCP, repères usuels des stades de la maladie rénale chronique.
 const STADES = { legere: [60, 90], moderee: [30, 60], modere: [30, 60], severe: [0, 30], grave: [0, 30], terminale: [0, 15] };
 const STADE = 'legere|moderee?|severe|grave|terminale';
+const GRAVITE_SEULE = new RegExp(`insuffisan\\w* (?:renal\\w*|renaux)(?: chronique)? (?:${STADE})`);
 const GRAVITE = new RegExp(`insuffisan\\w* (?:renal\\w*|renaux)(?: (?:ou|et|et ou) hepatiques?)?(?: chronique)? (${STADE})s?(?: (?:a|ou|et) (${STADE})s?)?\\b`, 'g');
 
-/** Vrai si une phrase vise la valeur ; 'usuel' si c'est par un mot (« sévère ») et non par un seuil chiffré. */
+// « Chez l'insuffisant rénal, la dose doit être réduite » : sans stade, la phrase vaut pour toute insuffisance rénale.
+const SANS_STADE = /insuffisan\w* (?:renal\w*|renaux)|(?:fonction renale|reins?) (?:est )?(?:alteree?|diminuee?|reduite)|alteration de la fonction renale/;
+const CONSIGNE = /contre indi|recommand|deconseill|adapt|ajust|redui|diminu|posologi|\bdoses?\b|pruden|precaution|surveill|necessaire|evite/;
+
+/** Vrai si une phrase vise la valeur ; 'usuel' si c'est par un mot (« sévère ») et non par un seuil chiffré, 'general' si aucun stade n'est donné. */
 export function vise(phrase, valeurs) {
   const chiffres = seuils(phrase);
   if (chiffres.length) return chiffres.some((s) => comprend(s, valeurs));
   if (/ml\s*\/\s*min/i.test(phrase)) return false; // seuil chiffré mais non compris : pas de repli sur le mot
   for (const m of cle(phrase).matchAll(GRAVITE)) {
     const plages = [m[1], m[2]].filter(Boolean).map((g) => STADES[g]);
-    if (valeurs.clcr >= Math.min(...plages.map((p) => p[0])) && valeurs.clcr < Math.max(...plages.map((p) => p[1]))) return 'usuel';
+    const [bas, haut] = plage(valeurs.clcr);
+    if (haut >= Math.min(...plages.map((p) => p[0])) && bas < Math.max(...plages.map((p) => p[1]))) return 'usuel';
   }
+  // sansStade : 'consigne' retient les phrases qui disent quoi faire, 'tout' sert aux contre-indications, souvent réduites à « Insuffisance rénale ».
+  if (valeurs.sansStade && !GRAVITE_SEULE.test(cle(phrase)) && SANS_STADE.test(cle(phrase)) && (valeurs.sansStade === 'tout' || CONSIGNE.test(cle(phrase)))) return 'general';
   return false;
 }
 
@@ -199,10 +211,12 @@ export function viserExtraits(extraits, valeurs, grille) {
       const phrases = decouper(u.texte);
       const textes = [];
       let usuel = false;
+      let general = true;
       phrases.forEach((p, k) => {
         const v = vise(p, valeurs);
         if (!v) return;
         if (v === 'usuel') usuel = true;
+        if (v !== 'general') general = false;
         if (textes.at(-1) !== p) textes.push(p);
         const suivante = phrases[k + 1]; // « Chez ces patients, la dose… »
         if (suivante && !seuils(suivante).length && !vise(suivante, valeurs)) textes.push(suivante);
@@ -218,7 +232,7 @@ export function viserExtraits(extraits, valeurs, grille) {
           suite.push(s.texte);
         }
       }
-      trouves.push({ unite: u, textes, suite, usuel });
+      trouves.push({ unite: u, textes, suite, usuel, general });
     }
   }
   return { trouves, nonLus };

@@ -43,6 +43,17 @@ deux vues séparées ; la vue ouverte d'abord est « Par nom » si la recherche 
 
 L'homéopathie est écartée. Un groupe préparé devenu vide est signalé dans le journal de publication. La logique est dans `site/indications.js`, l'affichage dans `site/vue-indications.js`.
 
+## Question clinique dans la recherche
+
+La recherche principale comprend une question comme « tinzaparine 3500 UI insuffisant rénal » : un médicament, un dosage facultatif et la situation du patient
+(rein, avec clairance, stade ou dialyse ; foie ; grossesse ; allaitement ; sujet âgé ; enfant). Elle affiche en premier ce que dit le RCP de cette spécialité, cité tel quel.
+Une question d'enfant sur un médicament préparé reçoit la réponse de l'onglet Pédiatrie, dose calculée comprise.
+
+La question est lue par des règles, dans le navigateur (`site/question.js`, affichage dans `site/vue-question.js`). Ce qui n'est pas compris est écrit sous la question,
+un dosage introuvable aussi. Une question qui donne un âge, un poids ou une clairance n'est pas écrite dans l'adresse de la page.
+« Insuffisant rénal » sans autre précision cite tout ce que le RCP dit sous 60 mL/min ; un stade écrit en toutes lettres suit les repères usuels.
+Une valeur unique sert pour les seuils en clairance et en DFG. Quand plusieurs spécialités correspondent, une liste permet de changer de RCP.
+
 ## Analyse d'ordonnance et interactions
 
 L'onglet « Analyse d'ordonnance » compare les médicaments deux à deux avec le

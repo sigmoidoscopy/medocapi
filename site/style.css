@@ -161,3 +161,13 @@ footer{color:var(--mute);font-size:14px;padding-block:8px 32px}
 #enfant .situations{margin:12px 0}
 @media(max-width:560px){#enfant .situations{flex-wrap:nowrap;overflow-x:auto;padding:4px 4px 8px}#enfant .situations button{flex:none}}
 .desaccord{border-left:4px solid var(--orange);padding:2px 0 2px 12px;margin:10px 0}.desaccord ul{margin:4px 0 0;padding-left:20px}
+
+.question{border-left:8px solid var(--accent)}
+.question h2{font-size:20px;margin:0 0 6px}
+.question>div>h3{font-size:19px;margin:20px 0 6px}
+.question .choix{display:grid;gap:4px;font-size:15px;color:var(--mute)}
+.question .choix select{font:inherit;min-height:44px;max-width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:inherit}
+.precision{align-items:end;margin:6px 0 10px}
+.precision input{width:130px}
+.precision a{padding:10px 0}
+.compris{margin:0 0 10px}

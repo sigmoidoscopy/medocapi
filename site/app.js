@@ -8,6 +8,9 @@ import { avertissementGrossesse, avertissementRein, brancherClairance, fichePass
 import { estIndication } from './indications.js';
 import { accueil, chargerIndications, indicationsAbsentes, vueIndications } from './vue-indications.js';
 import { brancherPediatrie } from './vue-pediatrie.js';
+import { lireQuestion } from './pediatrie.js';
+import { chercherAvecDose, lireQuestionClinique } from './question.js';
+import { vueIncomprise, vueQuestion } from './vue-question.js';
 import { STATUTS, avecStatut, buildIndex, debutDeNom, equivalents, estCommercialise, parMotEntier, search } from './search.js';
 
 const PAGE = 50;
@@ -429,6 +432,13 @@ function carte(item) {
   return el('li', {}, details);
 }
 
+/** Question sur un enfant que l'onglet Pédiatrie sait traiter : un médicament préparé, ou un besoin avec l'âge ou le poids. */
+function questionPediatrie(clinique, q) {
+  if (!clinique?.situations.some((s) => s.id === 'enfant')) return false;
+  const { age, poids, besoin, meds } = lireQuestion(q);
+  return meds.length > 0 || (!!besoin && (age != null || poids != null));
+}
+
 function render() {
   const q = $('q').value.trim();
   const rupture = state.onglet === 'rupture';
@@ -438,7 +448,10 @@ function render() {
   }
   const rein = state.onglet === 'rein';
   const grossesse = state.onglet === 'grossesse';
-  const pediatrie = state.onglet === 'pediatrie';
+  const question = index && state.onglet === 'recherche' && q.length > 5 ? lireQuestionClinique(q, index.items) : null;
+  // Une dose d'enfant demandée dans la recherche principale reçoit la réponse de l'onglet Pédiatrie, sur place.
+  const enfant = questionPediatrie(question, q);
+  const pediatrie = state.onglet === 'pediatrie' || enfant;
   const prescrire = rein || grossesse || state.onglet === 'ordonnance';
   $('filtres-rupture').hidden = !rupture;
   $('filtres-recherche').hidden = rupture || prescrire || pediatrie;
@@ -446,13 +459,19 @@ function render() {
   $('rein').hidden = !rein;
   $('grossesse').hidden = !grossesse;
   $('pediatrie').hidden = !pediatrie;
-  $('q-label').textContent = pediatrie ? 'Médicament, besoin ou question : « nourrisson de 9 mois, 8,5 kg, quel antiémétique ? »' : prescrire ? 'Ajouter un médicament : nom, substance active ou code' : rupture ? 'Filtrer la liste par nom, substance active ou code' : 'Nom, substance active, indication ou code CIP / CIS';
+  $('q-label').textContent = state.onglet === 'pediatrie' ? 'Médicament, besoin ou question : « nourrisson de 9 mois, 8,5 kg, quel antiémétique ? »' : prescrire ? 'Ajouter un médicament : nom, substance active ou code' : rupture ? 'Filtrer la liste par nom, substance active ou code' : 'Médicament, indication, code, ou question : « tinzaparine 3500 UI insuffisant rénal »';
   if (!index) return;
 
   let trouves = [];
   let resume;
   let indications = [];
   let parIndication = false;
+  let reponse = [];
+  if (question?.medicaments.length) {
+    // L'enfant est traité par la réponse de pédiatrie ; les autres situations gardent leurs passages du RCP.
+    const situations = enfant ? question.situations.filter((s) => s.id !== 'enfant') : question.situations;
+    if (situations.length) reponse = vueQuestion({ ...question, situations }, { officiel, boutonOrdonnance });
+  }
   if (rupture) {
     for (const b of $('filtres-rupture').children) b.setAttribute('aria-pressed', String(Number(b.dataset.statut) === state.statut));
     trouves = search(avecStatut(index.items, state.statut), q);
@@ -462,11 +481,15 @@ function render() {
     const autres = rendrePediatrie(q);
     trouves = autres.length > 1 ? search(index.items, autres).filter((m) => estCommercialise(m) || m.dispos.length) : [];
     resume = autres.length > 1 ? pluriel(trouves.length, 'spécialité', 'spécialités') : '';
+  } else if (reponse.length) {
+    trouves = [...new Set(question.medicaments.flatMap((m) => m.items))].filter((m) => !$('commercialises').checked || estCommercialise(m) || m.dispos.length);
+    resume = `${pluriel(trouves.length, 'spécialité correspondante', 'spécialités correspondantes')}, pour lire la posologie habituelle`;
   } else if (q.length < 2) {
     if (!prescrire && !q) indications = accueil((nom) => { $('q').value = nom; saisie(); });
     resume = prescrire ? '' : `Tapez au moins 2 caractères d'un nom ou d'une indication pour chercher parmi ${pluriel(index.items.length, 'spécialité', 'spécialités')}.`;
   } else {
     let tous = search(index.items, q);
+    if (!tous.length) tous = chercherAvecDose(index.items, q); // « 3500ui », « 1g »
     if (!prescrire) {
       indications = vueIndications(q);
       parIndication = indications.length > 0 && (state.vue ? state.vue === 'indication' : estIndication(q) || !debutDeNom(tous, q));
@@ -479,7 +502,9 @@ function render() {
       + (masques ? `, ${pluriel(masques, 'non commercialisé masqué', 'non commercialisés masqués')}` : '')
       + (!prescrire && indicationsAbsentes() ? '. La recherche par indication n\'a pas pu être chargée.' : '');
   }
-  const deuxVues = state.onglet === 'recherche' && q.length >= 2;
+  if (!trouves.length && !indications.length && !enfant && question?.ignores.length) reponse = vueIncomprise(question);
+  $('reponse').replaceChildren(...reponse);
+  const deuxVues = state.onglet === 'recherche' && q.length >= 2 && !reponse.length && !enfant;
   $('vues').hidden = !deuxVues;
   $('vue-nom').textContent = `Par nom de médicament (${trouves.length.toLocaleString('fr-FR')})`;
   $('vue-nom').setAttribute('aria-pressed', String(!parIndication));
@@ -510,8 +535,9 @@ function saisie() {
   state.limite = PAGE;
   const q = $('q').value.trim();
   if (!q) state.vue = null;
-  // En pédiatrie, la question peut décrire un enfant : elle ne va pas dans l'adresse ni dans l'historique.
-  const suite = q && state.onglet !== 'pediatrie' ? `/${encodeURIComponent(q)}` : '';
+  // Une question qui donne l'âge, le poids ou la clairance décrit un patient : elle ne va pas dans l'adresse ni dans l'historique.
+  const patient = state.onglet === 'pediatrie' || (state.onglet === 'recherche' && index && lireQuestionClinique(q, index.items)?.personnel);
+  const suite = q && !patient ? `/${encodeURIComponent(q)}` : '';
   try {
     history.replaceState(null, '', `#${state.onglet}${suite}`);
   } catch { /* adresse non modifiable dans certains cadres */ }
