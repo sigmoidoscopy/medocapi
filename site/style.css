@@ -171,3 +171,16 @@ footer{color:var(--mute);font-size:14px;padding-block:8px 32px}
 .precision input{width:130px}
 .precision a{padding:10px 0}
 .compris{margin:0 0 10px}
+@media(max-width:560px){
+.cherche header{padding-block:10px 12px}
+.cherche .marque,.cherche #q-label{display:none}
+.cherche nav{flex-wrap:nowrap;overflow-x:auto;margin-bottom:10px}
+.cherche nav a{flex:none}
+.cherche main{padding-top:10px}
+.question h2{font-size:17px}
+.question>div>h3{font-size:16px;margin:8px 0 0}
+.question .encadre{margin-top:8px}
+.precision{margin:4px 0;gap:4px 12px}
+.precision label{display:flex;align-items:center;gap:8px;font-size:15px}
+.precision input{width:76px}
+}

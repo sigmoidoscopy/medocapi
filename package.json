@@ -8,6 +8,7 @@
     "ema": "node scripts/fetch-ema.mjs",
     "indications": "node scripts/build-indications.mjs",
     "pediatrie": "node scripts/verifier-pediatrie.mjs",
+    "versionner": "node scripts/versionner.mjs",
     "test": "node --test"
   },
   "engines": { "node": ">=22" }

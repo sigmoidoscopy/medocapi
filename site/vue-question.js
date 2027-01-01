@@ -29,7 +29,7 @@ function blocRein(item, situation, officiel) {
     const n = Math.floor(Number(champ.value.trim().replace(',', '.') || NaN));
     afficher(n >= 0 && n <= 200 ? { clairance: [n, n] } : exacte == null ? situation : {});
   });
-  return [el('div', { className: 'champs precision' }, el('label', {}, 'Préciser la clairance (mL/min)', champ),
+  return [el('div', { className: 'champs precision' }, el('label', {}, 'Clairance (mL/min)', champ),
     el('a', { href: '#rein' }, 'La calculer')), reponse];
 }
 

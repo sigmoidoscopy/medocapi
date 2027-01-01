@@ -151,6 +151,11 @@ Quand des sources se contredisent, le champ `autres` du schéma affiche l'autre 
 Quantités arrondies vers le bas, dose refusée hors de la fourchette, aucun calcul si le poids est invraisemblable pour l'âge.
 Le calcul est dans `site/pediatrie.js`, l'affichage dans `site/vue-pediatrie.js`.
 
+## Publication et cache
+
+GitHub Pages laisse le navigateur garder chaque fichier dix minutes. Avant la publication, `npm run versionner` ajoute donc une version à l'adresse des modules
+(`search.js?v=…`) : une page ne mélange jamais deux versions. Le script modifie `site/` : ne pas le lancer dans le dépôt.
+
 ## Lancer en local
 
 Avec Node.js 22 ou plus :

@@ -89,6 +89,8 @@ jobs:
         with:
           path: site/rcp
           key: rcp-${{ github.run_id }}-${{ github.run_attempt }}
+      # Évite qu'un navigateur mêle des fichiers de deux versions après une publication.
+      - run: npm run versionner -- "$GITHUB_RUN_ID"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

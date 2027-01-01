@@ -152,7 +152,7 @@ function encadreRein({ contreIndications, posologie, precautions: garde }, patie
       ...citationVisee(t).filter(Boolean))),
     g.trouves.length > MAX_VISES ? el('p', { className: 'sous' }, `${g.trouves.length - MAX_VISES} autres passages surlignés plus bas (${g.nom}).`) : null]);
   return { vises, complet: contenu.length > 0 && !nonLus, bloc: el('section', { className: 'encadre' },
-    el('h4', {}, !patient ? `Pour une clairance de ${enMl(v.clcr)} (DFG ${v.dfg})` : v ? `Ce que dit le RCP pour une clairance ou un DFG de ${enPlage(v.clcr)}` : 'En dialyse'), ...contenu.filter(Boolean),
+    el('h4', {}, !patient ? `Pour une clairance de ${enMl(v.clcr)} (DFG ${v.dfg})` : v ? `RCP, clairance ou DFG : ${enPlage(v.clcr)}` : 'En dialyse'), ...contenu.filter(Boolean),
     contenu.length ? null : el('p', {}, v ? 'Aucun seuil reconnu pour cette valeur dans ce RCP.' : 'La dialyse n\'est pas citée dans les passages repérés de ce RCP.', ' Cela ne veut pas dire qu\'aucune adaptation n\'est nécessaire : lisez les passages ci-dessous.'),
     nonLus ? el('p', { className: 'gras' }, nonLus > 1 ? `${nonLus} tableaux n'ont pas pu être interprétés : à lire ci-dessous.` : 'Un tableau n\'a pas pu être interprété : à lire ci-dessous.') : null) };
 }
