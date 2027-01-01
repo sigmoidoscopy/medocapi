@@ -1,4 +1,4 @@
-// Repère dans un RCP ce qui concerne la fonction rénale (4.2 à 4.4), ou la grossesse et l'allaitement (4.3, 4.4 et 4.6).
+// Repère dans un RCP ce qui concerne la fonction rénale, le foie, le sujet âgé ou l'enfant (4.2 à 4.4), ou la grossesse et l'allaitement (4.3, 4.4 et 4.6).
 // Les passages sont rendus tels quels et dans l'ordre : aucune dose n'est calculée ni résumée.
 // En cas de doute sur la fin d'un passage, on en montre trop plutôt que pas assez.
 import { cle } from './interactions.js';
@@ -6,8 +6,12 @@ import { cle } from './interactions.js';
 const RENAL = /\b(renal(e|es)?|renaux|creatinin\w*|dialys\w*|hemodialys\w*|predialys\w*|dfge?|tfge?|cl ?cr|clcreat|filtration glomerulaire|reins?|nephr\w*|anuri\w*|ckd|irc|irt)\b/;
 // « Femmes en âge de procréer », « contraception » : souvent la seule trace d'un risque pour la grossesse en 4.3 et 4.4.
 const GROSSESSE = /\b(femmes?|grossesses?|enceintes?|procreer|procreation|concevoir|conception|contracepti\w*|allait\w*|lactation|lait maternel|f(oe|e|\s?)t(us|al\w*|aux)|foeto\w*|embryo\w*|teratogen\w*|in utero|nouveau nes?)\b/;
+const FOIE = /\b(hepati\w*|hepato\w*|foie|cirrho\w*|child|transaminases?)\b/;
+const AGE = /\b(sujets?|patients?|personnes?|population|adultes?|hommes?|femmes?) (\w+ )?(tres )?agee?s?\b(?! (de )?(moins|\d))|\bagees?\b(?! (de )?(moins|\d))|\bgeriatri\w*|\b(6[5-9]|[78]\d) ans\b/;
+const ENFANT = /\b(enfants?|nourrissons?|adolescent\w*|pediatri\w*|nouveau nes?|prematures?)\b|\b([1-9]|1[0-8]) ans\b|\bmois\b.*\bkg\b/;
 // Titres qui ouvrent un autre sujet et ferment donc un passage sur le rein.
 const AUTRE_SUJET = /hepati|ages?\b|agees?\b|pediatri|mode d administration|voie d administration|duree d|\bpoids\b|\bsexe\b|ethni|\brace|oubli|grossesse|cardiaque|surveillance therapeutique|arret du traitement/;
+const AUTRE_QUE_REIN = new RegExp(`${AUTRE_SUJET.source}|\\b(renale?s?|renaux|dialys)|\\badultes?\\b`);
 const NORMALE = /^(?!.*(insuffisan|altere|dialys|anormale)).*fonction renale (est )?normale/;
 const PUCE = /^\s*([•●▪○◦·–-]|o(?=\s))\s*/;
 // Seules ces puces servent d'intertitre : « • l'âge et la fonction rénale du patient » n'en est pas un.
@@ -23,7 +27,7 @@ export const estTitre = (u) => !u.tableau && (u.titre || (court(u) && !estPuce(u
  * unites : paragraphes, puces et tableaux d'une rubrique, dans l'ordre, { texte, titre?, rang?, tableau?, puce? }.
  * Renvoie des extraits [{ contexte, unites, coupe }] : contexte est l'intertitre dont dépend l'extrait.
  */
-export function passages(unites, { liste = false, motif = RENAL } = {}) {
+export function passages(unites, { liste = false, motif = RENAL, autre = AUTRE_SUJET } = {}) {
   const concerne = (u) => motif.test(cle(u.texte));
   const garde = new Set();
   const coupes = new Set();
@@ -39,7 +43,7 @@ export function passages(unites, { liste = false, motif = RENAL } = {}) {
       for (; j < unites.length; j++) {
         const v = unites[j];
         const titre = estTitre(v) || (estPuce(u) && estPuce(v) && court(v));
-        if (titre && !concerne(v) && (AUTRE_SUJET.test(cle(v.texte)) || (v.rang && u.rang && v.rang < u.rang))) break;
+        if (titre && !concerne(v) && (autre.test(cle(v.texte)) || (v.rang && u.rang && v.rang < u.rang))) break;
         if (j - i > MAX_SUITE) { coupes.add(j - 1); break; }
         garde.add(j);
       }
@@ -95,6 +99,33 @@ export function rubriquesRcp(unites) {
 export function lireRein(rubriques) {
   const lire = (id, options) => (rubriques[id] ? passages(rubriques[id], options) : null);
   return { posologie: lire('4.2'), contreIndications: lire('4.3', { liste: true }), precautions: lire('4.4') };
+}
+
+/** Passages sur le foie, le sujet âgé ou l'enfant ; même forme que lireRein. */
+export function lireSujet(rubriques, sujet) {
+  const options = { motif: { foie: FOIE, age: AGE, enfant: ENFANT }[sujet], autre: AUTRE_QUE_REIN };
+  const lire = (id, plus) => (rubriques[id] ? passages(rubriques[id], { ...options, ...plus }) : null);
+  return { posologie: lire('4.2'), contreIndications: lire('4.3', { liste: true }), precautions: lire('4.4') };
+}
+
+const DIALYSE = /\b(pre|hemo)?dialys\w*|hemofiltration/;
+
+/** Phrases et tableaux qui citent la dialyse, sous la forme que rend viserExtraits. */
+export function viserDialyse(extraits) {
+  const trouves = [];
+  for (const { unites } of extraits ?? []) {
+    unites.forEach((u, i) => {
+      if (!DIALYSE.test(cle(u.texte))) return;
+      if (u.tableau) { trouves.push({ unite: u, entier: true }); return; }
+      const suite = [];
+      if (estTitre(u) || /:$/.test(u.texte)) {
+        for (let j = i + 1; j < unites.length && suite.length < 8 && !estTitre(unites[j]) && !unites[j].tableau; j++) suite.push(unites[j].texte);
+      }
+      if (trouves.at(-1)?.suite?.includes(u.texte)) return;
+      trouves.push({ unite: u, textes: suite.length ? [u.texte] : u.texte.split(/(?<=[.;])\s+(?=[A-ZÀ-Ý«•])/).filter((p) => DIALYSE.test(cle(p))), suite });
+    });
+  }
+  return { trouves, nonLus: 0 };
 }
 
 /** La rubrique 4.6 est donnée en entier : rien n'y est trié. */

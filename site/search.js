@@ -65,11 +65,18 @@ export function search(items, text) {
     .map((r) => r.item);
 }
 
-const texteDe = (item) => ` ${item.nomNorm} ${item.subNorm}`.replace(/[^a-z0-9.]+/g, ' ');
+const textes = new WeakMap(); // recalculé à chaque frappe sur 15 000 spécialités, sinon
+const texteDe = (item) => {
+  if (!textes.has(item)) textes.set(item, ` ${item.nomNorm} ${item.subNorm} `.replace(/[^a-z0-9.]+/g, ' '));
+  return textes.get(item);
+};
 const motsDe = (text) => normalize(text).split(/[^a-z0-9.]+/).filter(Boolean);
 
 /** Vrai si chaque mot cherché commence un mot du nom ou des substances, ou si la recherche est un code. */
 export const parMotEntier = (item, text) => /^[\d\s]+$/.test(text) || motsDe(text).every((m) => texteDe(item).includes(` ${m}`));
+
+/** Vrai si le mot, déjà normalisé, figure en entier dans le nom ou les substances. */
+export const aLeMot = (item, mot) => texteDe(item).includes(` ${mot} `);
 
 /** Vrai si un des médicaments trouvés porte un nom, ou une substance, qui commence par le premier mot cherché (« amoxicilline 1 g »). */
 export function debutDeNom(items, text) {
