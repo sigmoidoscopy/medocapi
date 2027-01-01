@@ -49,6 +49,9 @@ La recherche principale comprend une question comme « tinzaparine 3500 UI insuf
 (rein, avec clairance, stade ou dialyse ; foie ; grossesse ; allaitement ; sujet âgé ; enfant). Elle affiche en premier ce que dit le RCP de cette spécialité, cité tel quel.
 Une question d'enfant sur un médicament préparé reçoit la réponse de l'onglet Pédiatrie, dose calculée comprise.
 
+L'écriture est libre : mots collés (« 3500ui »), ordre indifférent, abréviations (« IR », « amox »), fautes de frappe (`site/proche.js`).
+Un nom n'est corrigé que si le plus proche désigne une seule substance, et la correction est affichée ; sinon le site propose les noms possibles.
+
 La question est lue par des règles, dans le navigateur (`site/question.js`, affichage dans `site/vue-question.js`). Ce qui n'est pas compris est écrit sous la question,
 un dosage introuvable aussi. Une question qui donne un âge, un poids ou une clairance n'est pas écrite dans l'adresse de la page.
 « Insuffisant rénal » sans autre précision cite tout ce que le RCP dit sous 60 mL/min ; un stade écrit en toutes lettres suit les repères usuels.
