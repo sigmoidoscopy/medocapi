@@ -460,6 +460,8 @@ function render() {
   $('grossesse').hidden = !grossesse;
   $('pediatrie').hidden = !pediatrie;
   $('q-label').textContent = state.onglet === 'pediatrie' ? 'Médicament, besoin ou question : « nourrisson de 9 mois, 8,5 kg, quel antiémétique ? »' : prescrire ? 'Ajouter un médicament : nom, substance active ou code' : rupture ? 'Filtrer la liste par nom, substance active ou code' : 'Médicament, indication, code, ou question : « tinzaparine 3500 UI insuffisant rénal »';
+  // Sur téléphone, l'en-tête se réduit dès qu'on cherche : la réponse doit tenir au-dessus du clavier.
+  document.body.classList.toggle('cherche', state.onglet === 'recherche' && q.length > 1);
   if (!index) return;
 
   let trouves = [];
@@ -512,6 +514,7 @@ function render() {
   $('vue-indication').setAttribute('aria-pressed', String(parIndication));
   $('vue-indication').disabled = !indications.length;
   if (deuxVues) $('filtres-recherche').hidden = parIndication;
+  else if (reponse.length) $('filtres-recherche').hidden = true;
   $('indications').replaceChildren(...(deuxVues && !parIndication ? [] : indications));
   if (parIndication) { trouves = []; resume = ''; }
   $('resume').textContent = resume;
@@ -578,6 +581,8 @@ $('rein-avis').replaceChildren(avertissementRein());
 brancherClairance($('clairance'), $('clairance-resultat'), () => { if (state.onglet === 'rein') render(); });
 
 let delai;
+// La touche « Rechercher » du téléphone ferme le clavier, qui cache la réponse.
+$('q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { clearTimeout(delai); saisie(); if (matchMedia('(pointer:coarse)').matches) $('q').blur(); } });
 $('q').addEventListener('input', () => { clearTimeout(delai); delai = setTimeout(saisie, 120); });
 $('commercialises').addEventListener('change', saisie);
 for (const vue of ['nom', 'indication']) $(`vue-${vue}`).addEventListener('click', () => { state.vue = vue; state.limite = PAGE; render(); });
